@@ -184,8 +184,9 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    # The stable sweep gets 35 for the engine suite alone; this leg adds a second build, a second
-    # install, a priming run and the samples, and the engine suite runs about 15% slower on 1.23.
+    # The stable sweep gets 35 for one build, the engine suite and the samples; this leg adds a
+    # second install, a second build and a priming run, and the engine suite runs about 13 to 15%
+    # slower on 1.23.
     timeout-minutes: 60
     env:
       VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: "30000"
