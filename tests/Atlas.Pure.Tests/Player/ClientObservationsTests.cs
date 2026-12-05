@@ -1,3 +1,5 @@
+using System.Reflection;
+using Atlas.Internal.Bootstrap;
 using Atlas.Internal.Player;
 using NSubstitute;
 using ProtoBuf;
@@ -28,6 +30,29 @@ public class ClientObservationsTests
         Assert.Equal(new Rgba(255, 0, 0, 128), blocks[0].Rgba);
         Assert.Equal(new Rgba(0, 255, 0, 255), blocks[1].Rgba);
         Assert.Equal(2, blocks[1].Pos.dimension);
+    }
+
+    [Fact]
+    public void ReadParticleProvider_Should_RestoreTheState_When_TheProviderIsAVanillaCubeProvider()
+    {
+        // The vanilla cube providers only override the reader overload of their version: a decode
+        // through the wrong one reads nothing and leaves every field at its default.
+        IWorldAccessor world = Substitute.For<IWorldAccessor>();
+        var sent = new BlockCubeParticles(world, new BlockPos(1, 2, 3), new Vec3d(1.5, 2.5, 3.5), 0.5f, 7, 0.75f, new Vec3f(0, 1, 0));
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            sent.ToBytes(writer);
+        }
+
+        var received = new BlockCubeParticles();
+        EngineCompat.ReadParticleProvider(received, stream.ToArray(), world);
+
+        Assert.Equal(new Vec3d(1.5, 2.5, 3.5), received.particlePos);
+        Assert.Equal(7f, received.Quantity);
+        Assert.Equal(0.75f, received.Size);
+        Assert.Equal(0.5f, received.radius);
+        Assert.Equal(new Vec3f(0, 1, 0), received.velocity);
     }
 
     [Fact]
@@ -126,7 +151,7 @@ public class ClientObservationsTests
     [Fact]
     public void ResolveChannelMessage_Should_MatchByFullTypeName_When_TheChannelRegisteredTheType()
     {
-        IServerNetworkChannel channel = new FakeServerChannel(channelId: 3, typeof(FakeMessage), typeof(OtherMessage));
+        IServerNetworkChannel channel = FakeServerChannel(channelId: 3, typeof(FakeMessage), typeof(OtherMessage));
 
         Assert.Equal((3, 1), ClientObservations.ResolveChannelMessage(channel, "atlasfixture", typeof(OtherMessage)));
     }
@@ -134,7 +159,7 @@ public class ClientObservationsTests
     [Fact]
     public void ResolveChannelMessage_Should_ThrowListingRegisteredTypes_When_TheTypeIsNotRegistered()
     {
-        IServerNetworkChannel channel = new FakeServerChannel(channelId: 3, typeof(FakeMessage));
+        IServerNetworkChannel channel = FakeServerChannel(channelId: 3, typeof(FakeMessage));
 
         ArgumentException ex = Assert.Throws<ArgumentException>(
             () => ClientObservations.ResolveChannelMessage(channel, "atlasfixture", typeof(OtherMessage)));
@@ -186,6 +211,28 @@ public class ClientObservationsTests
         return new Packet_SpawnParticles { ParticlePropertyProviderClassName = className, Data = stream.ToArray() };
     }
 
+    /// <summary>The engine's own server channel shape (<c>NetworkChannelBase</c>, the type the
+    /// wire-id fields live on), registered with the real registration path. A generated proxy
+    /// rather than a hand-written class, because <c>IServerNetworkChannel</c> grew a member on 1.23
+    /// that names a type 1.22 does not have: no hand-written implementation compiles on both.</summary>
+    private static IServerNetworkChannel FakeServerChannel(int channelId, params Type[] messageTypes)
+    {
+        var channel = (NetworkChannelBase)Substitute.For(
+            [typeof(NetworkChannelBase), typeof(IServerNetworkChannel)], [channelId, "fake"]);
+
+        // The proxy stubs the registration methods, so fill the table they would: one id per
+        // type, in registration order.
+        var table = (Dictionary<Type, int>)typeof(NetworkChannelBase)
+            .GetField("messageTypes", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(channel)!;
+        foreach (Type type in messageTypes)
+        {
+            table[type] = table.Count;
+        }
+
+        return (IServerNetworkChannel)channel;
+    }
+
     [ProtoContract]
     private sealed class FakeMessage
     {
@@ -198,32 +245,6 @@ public class ClientObservationsTests
     {
         [ProtoMember(1)]
         public int Value { get; set; }
-    }
-
-    /// <summary>The engine's own server channel shape (<c>NetworkChannelBase</c>, the type the
-    /// wire-id fields live on), registered with the real registration path.</summary>
-    private sealed class FakeServerChannel : NetworkChannelBase, IServerNetworkChannel
-    {
-        public FakeServerChannel(int channelId, params Type[] messageTypes)
-            : base(channelId, "fake")
-        {
-            foreach (Type type in messageTypes)
-            {
-                ((INetworkChannel)this).RegisterMessageType(type);
-            }
-        }
-
-        public IServerNetworkChannel SetMessageHandler<T>(NetworkClientMessageHandler<T> handler) => throw new NotSupportedException();
-
-        public void SendPacket<T>(T message, params IServerPlayer[] players) => throw new NotSupportedException();
-
-        public void SendPacket<T>(T message, byte[] data, params IServerPlayer[] players) => throw new NotSupportedException();
-
-        public void BroadcastPacket<T>(T message, params IServerPlayer[] exceptPlayers) => throw new NotSupportedException();
-
-        IServerNetworkChannel IServerNetworkChannel.RegisterMessageType(Type type) => throw new NotSupportedException();
-
-        IServerNetworkChannel IServerNetworkChannel.RegisterMessageType<T>() => throw new NotSupportedException();
     }
 
     /// <summary>A minimal non-simple provider with a fixed position, velocity and quantity, so
@@ -314,7 +335,7 @@ public class ClientObservationsTests
 
         public void FromBytes(BinaryReader reader, IWorldAccessor resolver)
         {
-            Position = Vec3d.CreateFromBytes(reader);
+            Position = new Vec3d(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
             _readBytes = true;
         }
 

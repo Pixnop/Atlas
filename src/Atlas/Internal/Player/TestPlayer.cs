@@ -83,12 +83,12 @@ internal sealed class TestPlayer : ITestPlayer
 
         IPlayerInventoryManager inventory = Player.InventoryManager;
         int slotNumber = inventory.ActiveHotbarSlotNumber;
-        IInventory hotbar = inventory.GetHotbarInventory();
-        ItemSlot slot = hotbar[slotNumber]
+        IInventory? hotbar = inventory.GetHotbarInventory();
+        ItemSlot slot = hotbar?[slotNumber]
             ?? throw new InvalidOperationException(
                 $"Hotbar slot {slotNumber} does not exist on '{Player.PlayerName}': the engine " +
-                "returned no slot for the active hotbar index (1.22.4+ annotates the inventory " +
-                "indexer as nullable).");
+                "returned no hotbar or no slot for the active hotbar index (1.22.4+ annotates the " +
+                "inventory indexer as nullable, 1.23 the hotbar too).");
         slot.Itemstack = stack;
         slot.MarkDirty();
 
