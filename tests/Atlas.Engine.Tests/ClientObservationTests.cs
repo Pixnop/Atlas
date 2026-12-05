@@ -90,7 +90,7 @@ public class ClientObservationTests
     }
 
     [Fact]
-    public async Task Particles_Should_DecodeVanillaCubeParticles_When_TheProviderOnlyOverridesTheSpanReader()
+    public async Task Particles_Should_DecodeVanillaCubeParticles_When_ASimulatedPlayerReceivesThem()
     {
         await using ServerHost host = TestHosts.New();
         await host.StartAsync();

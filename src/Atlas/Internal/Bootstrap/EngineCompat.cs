@@ -116,7 +116,7 @@ internal static partial class EngineCompat
             "ServerReceiveBuffer",
             typeof(Queue<object>),
             ShortGameVersion,
-            "Atlas cannot tell when a test player's Say packet has reached the server's inbound queue."));
+            "Atlas cannot send packets from a test player to the server, so no player can join, and it cannot tell when a Say packet has reached the inbound queue."));
 
     private static readonly Lazy<FieldInfo> LazyUdpNetworkField = new(() =>
         ResolveNonPublicInstanceField(
@@ -132,7 +132,7 @@ internal static partial class EngineCompat
             "ClientReceiveBuffer",
             typeof(Queue<object>),
             ShortGameVersion,
-            UdpDrainConsequence));
+            "Atlas cannot read what the server sends to a test player, so no player can be observed and the UDP drain cannot run."));
 
     private static readonly Lazy<FieldInfo> LazyClientReceiveBufferLockField = new(() =>
         ResolveNonPublicInstanceField(

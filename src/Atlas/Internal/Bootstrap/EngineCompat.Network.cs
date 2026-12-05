@@ -87,8 +87,12 @@ internal static partial class EngineCompat
         {
             // A ref struct cannot be handled by plain reflection, so a small dynamic method builds
             // it over the byte array and makes the call.
-            ConstructorInfo ctor = readerType!.GetConstructor([typeof(ReadOnlySpan<byte>)])!;
-            MethodInfo implicitSpan = typeof(ReadOnlySpan<byte>).GetMethod("op_Implicit", [typeof(byte[])])!;
+            ConstructorInfo ctor = readerType!.GetConstructor([typeof(ReadOnlySpan<byte>)])
+                ?? throw new Api.AtlasSetupException(
+                    $"BinarySpanReader(ReadOnlySpan<byte>) is missing on game {ShortGameVersion}, so Atlas cannot decode the particles a test player receives.");
+            MethodInfo implicitSpan = typeof(ReadOnlySpan<byte>).GetMethod("op_Implicit", [typeof(byte[])])
+                ?? throw new Api.AtlasSetupException(
+                    $"ReadOnlySpan<byte> has no implicit conversion from byte[] on this runtime (game {ShortGameVersion}), so Atlas cannot decode the particles a test player receives.");
             var method = new DynamicMethod(
                 "AtlasParticleFromBytes",
                 typeof(void),

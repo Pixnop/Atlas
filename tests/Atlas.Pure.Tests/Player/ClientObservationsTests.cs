@@ -212,7 +212,7 @@ public class ClientObservationsTests
     }
 
     /// <summary>The engine's own server channel shape (<c>NetworkChannelBase</c>, the type the
-    /// wire-id fields live on), registered with the real registration path. A generated proxy
+    /// wire-id fields live on), filled by reflection on a generated proxy. A generated proxy
     /// rather than a hand-written class, because <c>IServerNetworkChannel</c> grew a member on 1.23
     /// that names a type 1.22 does not have: no hand-written implementation compiles on both.</summary>
     private static IServerNetworkChannel FakeServerChannel(int channelId, params Type[] messageTypes)

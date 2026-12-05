@@ -97,7 +97,7 @@ internal static class DummyClientConnector
                     "cannot join a test player on this server.");
         }
 
-        // DummyTcpNetServer.ReadMessage() synthesizes the NetworkMessageType.Connect event itself,
+        // the server's message read synthesizes the NetworkMessageType.Connect event itself,
         // the first time its receive buffer has any queued packet - queuing the first packet
         // doubles as connecting; no separate connect step exists or is needed. The packets are
         // then dequeued in the order they were sent, so the token query really is the first Data
@@ -246,12 +246,13 @@ internal static class DummyClientConnector
     /// (id 33) and then the identification (id 1).</summary>
     /// <param name="playerName">The player name to identify as.</param>
     /// <returns>The two packets, token query first.</returns>
-    /// <remarks>Mimics the real client handshake (token query first). Vanilla 1.23 requires it:
+    /// <remarks>Mimics the real client handshake (token query first). On vanilla 1.23,
     /// <c>ServerMain.ProcessNetMessage</c> creates the <c>ConnectedClient</c> on the first
-    /// <c>NetworkMessageType.Data</c> message of a connection, and only when that packet's id is
-    /// 15 (<c>ServerQuery</c>) or 33 (<c>LoginTokenQuery</c>): any other first packet is dropped
-    /// with the connection shut down, so an identification-first join never happens and the join
-    /// wait times out. Earlier vanilla versions and Stratum accept the same order. Vanilla routes
+    /// <c>NetworkMessageType.Data</c> message of a connection only when that packet's id is 33
+    /// (<c>LoginTokenQuery</c>). An id 15 (<c>ServerQuery</c>) is answered and the connection is
+    /// shut down, and any other first packet is dropped silently while the connection stays open,
+    /// so an identification-first join never registers and the join wait times out. Stratum's own
+    /// gate requires the same order, and vanilla 1.21 and 1.22 create the client on Connect. Vanilla routes
     /// the 33 into <c>HandleQueryClientPacket</c>, which sets <c>ConnectedClient.LoginToken</c>
     /// and answers with a <c>Packet_Server</c> id 77 (<c>LoginTokenAnswer</c>) over the socket.
     /// That answer lands in the dummy network's client receive buffer alongside every other
