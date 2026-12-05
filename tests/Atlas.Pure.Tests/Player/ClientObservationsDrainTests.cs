@@ -12,7 +12,7 @@ namespace Atlas.Pure.Tests.Player;
 /// <summary>Tests for the per-pass drain of <see cref="ClientObservations"/>: what the tick
 /// listener parks and stamps, what a read decodes and in which order, and what happens to a
 /// packet that cannot be decoded. The dummy connection is replaced by a queue of
-/// <see cref="NetIncomingMessage"/> holding bytes built with the engine's own serializer, and the
+/// byte arrays built with the engine's own serializer, and the
 /// server API by a substitute that hands back the registered listeners; the live engine paths are
 /// in the E2E suite.</summary>
 public class ClientObservationsDrainTests
@@ -823,7 +823,7 @@ public class ClientObservationsDrainTests
     {
         public const long ListenerId = 4242;
 
-        private readonly Queue<NetIncomingMessage> _queue = new();
+        private readonly Queue<byte[]> _queue = new();
 
         public Harness()
         {
@@ -841,7 +841,7 @@ public class ClientObservationsDrainTests
                 .When(events => events.RegisterEventBusListener(Arg.Any<EventBusListenerDelegate>(), Arg.Any<double>(), Arg.Any<string>()))
                 .Do(call => OnRestored = call.ArgAt<EventBusListenerDelegate>(0));
 
-            Observations = new ClientObservations(Api, Read, () => Tick, OwnUid);
+            Observations = new ClientObservations(Api, TryRead, () => Tick, OwnUid);
         }
 
         public ICoreServerAPI Api { get; }
@@ -866,7 +866,7 @@ public class ClientObservationsDrainTests
         public void Send(Packet_Server packet) => SendBytes(Packet_ServerSerializer.SerializeToBytes(packet));
 
         public void SendBytes(byte[] bytes)
-            => _queue.Enqueue(new NetIncomingMessage { message = bytes, messageLength = bytes.Length });
+            => _queue.Enqueue(bytes);
 
         public void RunPass(int tick)
         {
@@ -874,6 +874,18 @@ public class ClientObservationsDrainTests
             OnPass!(0.033f);
         }
 
-        private NetIncomingMessage? Read() => _queue.Count > 0 ? _queue.Dequeue() : null;
+        private bool TryRead(out byte[] data, out int length)
+        {
+            if (_queue.Count > 0)
+            {
+                data = _queue.Dequeue();
+                length = data.Length;
+                return true;
+            }
+
+            data = [];
+            length = 0;
+            return false;
+        }
     }
 }

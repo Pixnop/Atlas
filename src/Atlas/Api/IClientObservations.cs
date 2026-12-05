@@ -20,7 +20,7 @@ namespace Atlas.Api;
 /// (no ticks needed), as long as the engine actually sends it: particles, for instance, only go
 /// to players whose chunk at the spawn position was already streamed.</para>
 /// <para>The drain is exclusive. Atlas is the only consumer of the receive buffer
-/// (<c>DummyTcpNetClient.ReadMessage</c>), and it empties it on every pass whether or not
+/// (the client side of the dummy connection's network), and it empties it on every pass whether or not
 /// anything reads this surface. A second reader of that buffer, such as a helper that peeks at
 /// it by reflection, therefore sees nothing, ever: an assertion there that a packet is absent
 /// passes for the wrong reason, and only a positive control, a case where the packet is known to
