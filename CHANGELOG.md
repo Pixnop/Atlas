@@ -30,11 +30,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.17.0-rc.2] - 2026-10-06
+## [0.17.0-rc.2] - 2026-12-05
 
 The second release candidate of 0.17.0, from the Chart, Manifold, Nimbus and Pulse suites' reports
-on rc.1. No public type or member changes. One behaviour is stricter (a token prefix in another
-case fails the boot), and the package now switches off an analyzer hint rc.1 brought.
+on rc.1, and the start of tracking Vintage Story 1.23 pre-releases (tracked, not supported until
+1.23.0: the supported range stays 1.21.0 to 1.22.7). No public type or member changes. One
+behaviour is stricter (a token prefix in another case fails the boot), a second is new (a staged
+mod that the 1.23 loader disables for its side fails the boot), and the package now switches off an
+analyzer hint rc.1 brought.
+
+### Added
+
+- **Atlas is tracked against Vintage Story 1.23.0-pre.2.** All but one engine test, the staging
+  scenarios and the samples pass there with the build made against the 1.22 API. The engine
+  touchpoints that changed in 1.23 (the dummy client's network queues, particle decoding, schematic
+  placement, entity position reads, the world generation seed and the signal that the server's
+  assets build is done) are resolved at run time, so there is no separate build for 1.23.
+- **A boot fails with an `AtlasSetupException` when a mod Atlas staged is absent from the mod list
+  because its declared side excludes the server.** The exception names the mod. The side is read
+  from `modinfo.json` (folder or zip) or from the `ModInfo` attribute of a dll, without loading
+  anything. The check runs on every game version; in practice it fires on 1.23 and later, where the
+  loader disables such a mod without an error, while 1.21 and 1.22 still load it and boot normally.
+- **CI: pre-release legs.** The weekly compatibility sweep has its own pre-release job, which runs
+  the engine suite and the samples on the pinned 1.23 pre-release (bumped by hand) from one build
+  made against the release API, then builds the solution against the pre-release. Pull requests
+  also build against it in a job that is not required. These legs are advisory: they never fail the
+  sweep and never block the pull request, and a missing pre-release verdict is reported in the log
+  and the step summary.
+- **CI: the `setup-vintage-story` action picks the download channel from the version.** A version
+  containing `-pre` or `-rc` is fetched from `gamefiles/pre/`, any other from `gamefiles/stable/`.
+  The `-pre` location is verified; the `-rc` one is not yet.
 
 ### Changed
 
@@ -48,6 +73,12 @@ case fails the boot), and the package now switches off an analyzer hint rc.1 bro
   default, so a `.editorconfig` of your own, or a `.globalconfig` at the default level, that sets
   `dotnet_diagnostic.xUnit1033.severity` wins: that is how to turn the hint back on. The
   `.editorconfig` line the rc.1 notes suggested is no longer needed.
+- **`WorldOptions.Seed` and `[AtlasWorld(Seed)]` are the world generation seed.** Identical seeds
+  still give identical terrain. On 1.23 the engine's `World.Seed`, which feeds the calendar, the
+  weather and client randomness, is random per world, as on a real 1.23 server, and Atlas reads the
+  configured seed from `SeedWorldgen` there. A mod that seeds its own generation from
+  `WorldManager.Seed` gets a different value per world on 1.23 and has to read `SeedWorldgen` to
+  stay deterministic. Before 1.23 both are the same number.
 
 ### Fixed
 
@@ -86,6 +117,16 @@ case fails the boot), and the package now switches off an analyzer hint rc.1 bro
   output and in the console with `--logger "console;verbosity=normal"`; a plain `dotnet test`
   console does not show it, `atlas run --parallel` shows a worker's stderr only when the worker
   crashes, fails or times out, and `atlas run` prints it without `--parallel`.
+- One engine test still fails on 1.23.0-pre.2: the boat dismount. The 1.23 boat seat exits 0.9
+  blocks forward of the seat and can refuse to unmount, so `ITestPlayer.Dismount()` can return
+  false there and a player lands farther from the boat than before. The XML doc of `Dismount()`
+  and the README say so.
+- On 1.23 the player data files (`playerdata`, `playergroups`, `playersbanned`,
+  `playerswhitelisted`) are read as strict JSON, so data files seeded through `[AtlasDataFiles]`
+  must be valid JSON: a file that does not parse stops the server. The loader also ignores entries
+  in a mod folder whose name starts with a dot.
+- The README has a "Vintage Story 1.23" subsection and a 1.23.0-pre.2 row in the compatibility
+  table (pre-release, tracked).
 
 ## [0.17.0-rc.1] - 2026-10-05
 
