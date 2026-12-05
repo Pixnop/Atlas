@@ -349,6 +349,9 @@ public class EngineContractTests
         if (single != null)
         {
             Type data = single.GetParameters()[0].ParameterType;
+            Assert.True(
+                schematic.GetMethod("Place", PlaceFiveArgShape(engine, accessor, pos)) == null,
+                $"BlockSchematic has both placement shapes on {version}; exactly one must exist.");
             Assert.NotNull(data.GetConstructor([accessor, engine.Type("Vintagestory.API.Server.IServerWorldAccessor")]));
             foreach (string member in new[] { "StartPos", "ReplaceMode" })
             {
@@ -359,18 +362,19 @@ public class EngineContractTests
         }
         else
         {
-            Type[] place =
-            [
-                accessor, engine.Type("Vintagestory.API.Common.IWorldAccessor"), pos,
-                engine.Type("Vintagestory.API.Common.EnumReplaceMode"), typeof(bool),
-            ];
-            Assert.True(schematic.GetMethod("Place", place) != null, $"BlockSchematic.Place has neither known shape on {version}.");
+            Assert.True(schematic.GetMethod("Place", PlaceFiveArgShape(engine, accessor, pos)) != null, $"BlockSchematic.Place has neither known shape on {version}.");
             Assert.True(schematic.GetMethod("PlaceDecors", [accessor, pos]) != null, $"BlockSchematic.PlaceDecors(IBlockAccessor, BlockPos) is gone from {version}.");
         }
 
         Type entityPos = engine.Type("Vintagestory.API.Common.Entities.EntityPos");
         Assert.True(entityPos.GetMethod("FromBytes", [typeof(BinaryReader)]) != null, $"EntityPos.FromBytes(BinaryReader) is gone from {version}.");
     }
+
+    private static Type[] PlaceFiveArgShape(EngineInstallContext engine, Type accessor, Type pos) =>
+    [
+        accessor, engine.Type("Vintagestory.API.Common.IWorldAccessor"), pos,
+        engine.Type("Vintagestory.API.Common.EnumReplaceMode"), typeof(bool),
+    ];
 
     /// <summary>Pins the particle decoding Atlas binds: the <c>BinarySpanReader</c> overload with
     /// its span constructor when the interface has one, the <c>BinaryReader</c> overload

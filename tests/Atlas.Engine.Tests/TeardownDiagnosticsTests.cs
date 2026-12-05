@@ -62,6 +62,9 @@ public class TeardownDiagnosticsTests
                 Assert.NotNull(probe);
                 await ticks.WaitUntilAsync(probe.IsBuilt, timeoutTicks: 1800);
 
+                // The build logs once more after publishing the packet; let that call finish.
+                await ticks.WaitTicksAsync(5);
+
                 FieldInfo logger = typeof(ServerMain).GetField("Logger", BindingFlags.Public | BindingFlags.Static)!;
                 logger.SetValue(null, null);
             });

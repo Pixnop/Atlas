@@ -97,11 +97,12 @@ internal static class DummyClientConnector
                     "cannot join a test player on this server.");
         }
 
-        // the server's message read synthesizes the NetworkMessageType.Connect event itself,
-        // the first time its receive buffer has any queued packet - queuing the first packet
-        // doubles as connecting; no separate connect step exists or is needed. The packets are
-        // then dequeued in the order they were sent, so the token query really is the first Data
-        // message the server sees.
+        // There is no separate connect step: the first queued packet is the connection. On 1.21
+        // and 1.22 the server's message read synthesizes the NetworkMessageType.Connect event when
+        // its receive buffer first holds a packet, and that event creates the ConnectedClient. On
+        // 1.23 the client exists only after the first Data packet, and only when that packet is the
+        // id 33 token query (see HandshakePackets). The packets are dequeued in the order they were
+        // sent, so the token query really is the first Data message the server sees.
         foreach (Packet_Client packet in HandshakePackets(playerName))
         {
             EngineCompat.SendToServer(tcpNetwork, Serialize(packet));
