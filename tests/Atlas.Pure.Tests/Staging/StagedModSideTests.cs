@@ -84,6 +84,27 @@ public class StagedModSideTests : IDisposable
     }
 
     [Fact]
+    public void Read_Should_ReturnTheSide_When_AStringArrayAndABoolPrecedeIt()
+    {
+        string dll = Path.Combine(_root.FullName, "Mod.dll");
+        var builder = new PersistedAssemblyBuilder(new AssemblyName("SideProbe2"), typeof(object).Assembly);
+        builder.DefineDynamicModule("SideProbe2");
+        ConstructorInfo ctor = typeof(ModInfoAttribute).GetConstructor([typeof(string), typeof(string)])!;
+        builder.SetCustomAttribute(new CustomAttributeBuilder(
+            ctor,
+            ["Side probe", "sideprobe"],
+            [
+                typeof(ModInfoAttribute).GetProperty(nameof(ModInfoAttribute.Authors))!,
+                typeof(ModInfoAttribute).GetProperty(nameof(ModInfoAttribute.CoreMod))!,
+                typeof(ModInfoAttribute).GetProperty(nameof(ModInfoAttribute.Side))!,
+            ],
+            [new[] { "me", "you" }, true, "Client"]));
+        builder.Save(dll);
+
+        Assert.Equal("Client", StagedModSide.Read(dll));
+    }
+
+    [Fact]
     public void VerifyAll_Should_ThrowNamingTheMod_When_AnAbsentStagedModIsClientOnly()
     {
         string staging = Path.Combine(_root.FullName, "TestMods");

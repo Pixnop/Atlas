@@ -91,9 +91,10 @@ internal static class StagedModSide
         return null;
     }
 
-    // ModInfoAttribute takes only string constructor arguments and a string Side property, so the
-    // blob is read by hand: prolog, one serialized string per constructor parameter, then the
-    // named arguments (kind, type, name, value). No other attribute shape is understood.
+    // ModInfoAttribute takes string constructor arguments and named properties of string, bool and
+    // string[] type, so the blob is read by hand: prolog, one serialized string per constructor
+    // parameter, then the named arguments (kind, type, name, value). Bool and string[] values are
+    // skipped to reach Side; any other named-argument type stops the read.
     private static string? SideOfAssembly(string path)
     {
         using var pe = new PEReader(File.OpenRead(path));
@@ -124,16 +125,33 @@ internal static class StagedModSide
             for (int named = blob.ReadUInt16(); named > 0; named--)
             {
                 blob.ReadByte();
-                if (blob.ReadByte() != 0x0E)
+                byte type = blob.ReadByte();
+                bool stringArray = type == 0x1D && blob.ReadByte() == 0x0E;
+                if (type is not (0x0E or 0x02) && !stringArray)
                 {
                     return null;
                 }
 
                 string? name = blob.ReadSerializedString();
-                string? value = blob.ReadSerializedString();
-                if (name == "Side")
+                if (type == 0x02)
                 {
-                    return value;
+                    blob.ReadByte();
+                }
+                else if (stringArray)
+                {
+                    // 0xFFFFFFFF is a null array.
+                    for (int count = blob.ReadInt32(); count > 0; count--)
+                    {
+                        blob.ReadSerializedString();
+                    }
+                }
+                else
+                {
+                    string? value = blob.ReadSerializedString();
+                    if (name == "Side")
+                    {
+                        return value;
+                    }
                 }
             }
         }

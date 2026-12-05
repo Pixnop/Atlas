@@ -29,7 +29,11 @@ namespace Atlas.Internal.Staging;
 /// <para>A staged mod the engine did not load at all is looked at only when the engine logged a
 /// same-name refusal for one of its dlls (a second build of an assembly the process already has,
 /// see <see cref="StagedModBinding"/>): a staged mod that is absent for any other reason is left
-/// to the engine's own error, so a test that stages a deliberately broken mod still boots.</para>
+/// to the engine's own error, so a test that stages a deliberately broken mod still boots. The one
+/// exception is a staged mod absent from the mod list whose declared side does not include the
+/// server (modinfo.json for a folder or zip, the <c>ModInfo</c> attribute for a dll, read without
+/// loading anything): the 1.23 loader disables it silently, so the boot fails naming it, on every
+/// engine.</para>
 /// Cost: once per boot, per staged code mod that has a <c>ModSystem</c>, one metadata
 /// read of each root-level dll it ships (a zip's dlls are inflated into memory first), plus the
 /// same for a staged mod missing from the mod list when a refusal was logged. Nothing is
@@ -63,7 +67,8 @@ internal static class StagedModVerifier
     /// the game's.</param>
     /// <exception cref="AtlasSetupException">Thrown when a staged mod's bound assembly is another
     /// build than the staged file, or when the engine refused a staged build because another
-    /// build of its assembly was already loaded; the message names every such mod.</exception>
+    /// build of its assembly was already loaded, or when a staged mod absent from the mod list declares
+    /// a side that does not include the server; the message names every such mod.</exception>
     public static void VerifyAll(
         IEnumerable<Mod> mods,
         string stagingDir,
