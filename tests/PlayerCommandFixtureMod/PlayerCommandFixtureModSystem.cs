@@ -54,18 +54,18 @@ public sealed class PlayerCommandFixtureModSystem : ModSystem
         switch ((string)args[0])
         {
             case "whoami":
-                IPlayer player = args.Caller.Player;
+                IPlayer player = args.Caller.Player ?? throw new InvalidOperationException("whoami needs a player caller");
                 return TextCommandResult.Success($"{player.PlayerName}:{player.PlayerUID}");
             case "admin":
                 return args.Caller.HasPrivilege(Privilege.controlserver)
                     ? TextCommandResult.Success("admin ok")
                     : TextCommandResult.Error("missing controlserver", "noprivilege");
             case "pos":
-                Vec3d pos = args.Caller.Pos;
+                Vec3d pos = args.Caller.Pos ?? throw new InvalidOperationException("pos needs a positioned caller");
                 return TextCommandResult.Success(string.Format(
                     CultureInfo.InvariantCulture, "{0:F3},{1:F3},{2:F3}", pos.X, pos.Y, pos.Z));
             case "looking":
-                BlockSelection? selection = args.Caller.Player.CurrentBlockSelection;
+                BlockSelection? selection = args.Caller.Player?.CurrentBlockSelection;
                 return TextCommandResult.Success(selection == null
                     ? "none"
                     : $"{selection.Position.X},{selection.Position.Y},{selection.Position.Z}:{selection.Face.Code}");
