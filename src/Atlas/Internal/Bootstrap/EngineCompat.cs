@@ -15,7 +15,7 @@ using Vintagestory.Server.Network;
 namespace Atlas.Internal.Bootstrap;
 
 /// <summary>Single owner of every engine touchpoint whose shape varies across the supported game
-/// versions (1.20.x through 1.22.x): the server exit lifecycle, the <c>GameVersion</c>
+/// versions (1.20.x through 1.23.x): the server exit lifecycle, the <c>GameVersion</c>
 /// constants (which must be read from the loaded assembly's metadata, never compiled in), the
 /// <c>EnumClientState.Playing</c> value (enum members are compile-time constants too, and its
 /// position shifted in 1.22), and the <c>Entity.Pos</c>/<c>ServerPos</c> accessors (fields

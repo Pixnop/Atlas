@@ -1,5 +1,6 @@
 using System.Reflection;
 using Atlas.Api;
+using Atlas.Internal.Rollback;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
@@ -34,9 +35,10 @@ internal static partial class EngineCompat
     {
         // Obsolete-as-error on 1.23 (it forwards to a span overload), present on every version.
         MethodInfo method = typeof(EntityPos).GetMethod("FromBytes", [typeof(BinaryReader)])
-            ?? throw new AtlasSetupException(
+            ?? throw new RollbackUnsupportedException(
                 $"Engine member 'EntityPos.FromBytes(BinaryReader)' was not found on game version " +
-                $"{ShortGameVersion}: Atlas cannot restore a player's position on this engine.");
+                $"{ShortGameVersion}: Atlas cannot restore a player's position on this engine.",
+                RollbackDegradeReason.EngineDrift);
         return (Action<EntityPos, BinaryReader>)Delegate.CreateDelegate(
             typeof(Action<EntityPos, BinaryReader>), method);
     });
@@ -68,8 +70,14 @@ internal static partial class EngineCompat
 
     /// <summary>Reads a serialized position into an existing <see cref="EntityPos"/>.</summary>
     /// <param name="pos">The position instance to overwrite.</param>
-    /// <param name="reader">A reader over the bytes <c>EntityPos.ToBytes</c> wrote.</param>
-    public static void ReadEntityPos(EntityPos pos, BinaryReader reader) => LazyReadEntityPos.Value(pos, reader);
+    /// <param name="bytes">The bytes <c>EntityPos.ToBytes</c> wrote.</param>
+    public static void ReadEntityPos(EntityPos pos, byte[] bytes)
+    {
+        // On 1.23 FromBytes(BinaryReader) forwards to a span reader that calls GetBuffer() on a
+        // MemoryStream base stream, which throws unless the buffer is publicly visible.
+        using var reader = new BinaryReader(new MemoryStream(bytes, 0, bytes.Length, writable: false, publiclyVisible: true));
+        LazyReadEntityPos.Value(pos, reader);
+    }
 
     private static System.Func<BlockSchematic, IBlockAccessor, IServerWorldAccessor, BlockPos, EnumReplaceMode, int>
         ResolvePlaceSchematic()
@@ -90,7 +98,7 @@ internal static partial class EngineCompat
                 object data = ctor.Invoke([accessor, world]);
                 setStartPos(data, origin);
                 setMode(data, mode);
-                return (int)single.Invoke(schematic, [data])!;
+                return (int)single.Invoke(schematic, BindingFlags.DoNotWrapExceptions, null, [data], null)!;
             };
         }
 
@@ -102,8 +110,8 @@ internal static partial class EngineCompat
             ?? throw MissingPlacement("BlockSchematic.PlaceDecors");
         return (schematic, accessor, world, origin, mode) =>
         {
-            int placed = (int)place.Invoke(schematic, [accessor, world, origin, mode, true])!;
-            placeDecors.Invoke(schematic, [accessor, origin]);
+            int placed = (int)place.Invoke(schematic, BindingFlags.DoNotWrapExceptions, null, [accessor, world, origin, mode, true], null)!;
+            placeDecors.Invoke(schematic, BindingFlags.DoNotWrapExceptions, null, [accessor, origin], null);
             return placed;
         };
     }

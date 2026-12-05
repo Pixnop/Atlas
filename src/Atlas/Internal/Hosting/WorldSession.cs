@@ -484,8 +484,9 @@ internal sealed class WorldSession : IWorldSession
     }
 
     /// <summary>Loads and places a schematic, mirroring the engine's worldedit import sequence:
-    /// <c>LoadFromFile</c>, <c>Init</c>, <c>Place</c> (which also places block entities and
-    /// stored entities for a plain, non-revertable block accessor), then <c>PlaceDecors</c>.</summary>
+    /// <c>LoadFromFile</c>, <c>Init</c>, then the placement, which <c>EngineCompat.PlaceSchematic</c>
+    /// runs in whichever shape the engine has (it places block entities, stored entities and
+    /// decors, each once, for a plain, non-revertable block accessor).</summary>
     /// <param name="path">Relative or absolute path to the schematic file.</param>
     /// <param name="origin">Where the schematic's minimum X/Y/Z corner is placed.</param>
     /// <param name="mode">The replace mode to place with, or <see langword="null"/> for the one

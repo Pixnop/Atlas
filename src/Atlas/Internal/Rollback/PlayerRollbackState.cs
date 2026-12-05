@@ -176,10 +176,7 @@ internal sealed class PlayerRollbackState
         // deferred teleport is needed: restores reset players before the snapshot columns are
         // reloaded, and the captured position lies in those columns by construction (the player
         // was standing there at capture time).
-        using (var reader = new BinaryReader(new MemoryStream(_positionBytes)))
-        {
-            EngineCompat.ReadEntityPos(EngineCompat.SidedPosOf(entity), reader);
-        }
+        EngineCompat.ReadEntityPos(EngineCompat.SidedPosOf(entity), _positionBytes);
 
         RestoreWorldData(client.WorldData);
         entity.UpdatePartitioning();
