@@ -236,7 +236,7 @@ internal sealed class WorldSnapshot : IWorldSnapshot
         (List<DbChunk> chunks,
             List<DbChunk> mapChunks,
             List<DbChunk> mapRegions,
-            SaveGame saveGame,
+            SaveGame? readSaveGame,
             List<(int X, int Z, int Dimension)> columns,
             List<PlayerRollbackState> players) = RunSuspended(
             "to read the snapshot blobs",
@@ -247,6 +247,10 @@ internal sealed class WorldSnapshot : IWorldSnapshot
                 _database.GetSaveGame(),
                 LoadedColumns(),
                 CapturePlayers()));
+
+        SaveGame saveGame = readSaveGame ?? throw new RollbackUnsupportedException(
+            "World rollback: the database returned no savegame; the savegame is not open.",
+            RollbackDegradeReason.EngineDrift);
 
         // Published in one assignment, so a mid-capture failure never leaves a half-built
         // snapshot behind (IsCaptured keys off the record being there at all).

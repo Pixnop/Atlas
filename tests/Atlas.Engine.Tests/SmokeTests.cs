@@ -1,3 +1,4 @@
+using Atlas.Internal.Bootstrap;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 
@@ -32,7 +33,7 @@ public class SmokeTests
                 int y = api.World.BlockAccessor.GetTerrainMapheightAt(spawn);
                 Block block = api.World.BlockAccessor.GetBlock(new BlockPos(spawn.X, y, spawn.Z, spawn.dimension));
                 Assert.NotNull(block.Code);
-                Assert.Equal(424242, api.World.Seed);
+                Assert.Equal(424242, EngineCompat.WorldgenSeedOf(api));
 
                 ClimateCondition climate = api.World.BlockAccessor.GetClimateAt(
                     spawn, EnumGetClimateMode.WorldGenValues);

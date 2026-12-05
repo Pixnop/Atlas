@@ -6,7 +6,9 @@ namespace Atlas.XUnit;
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class AtlasWorldAttribute : Attribute
 {
-    /// <summary>Gets or sets the world seed.</summary>
+    /// <summary>Gets or sets the world generation seed. On Vintage Story 1.23 and later
+    /// <c>World.Seed</c> is random per world and this value is the world generation seed
+    /// instead.</summary>
     public int Seed { get; set; } = WorldOptions.DefaultSeed;
 
     /// <summary>Gets or sets the type of world to create.</summary>

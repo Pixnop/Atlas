@@ -141,7 +141,9 @@ internal sealed class PlayerRollbackState
             if (_inventoryTrees.TryGetValue(key, out byte[]? bytes))
             {
                 var tree = new TreeAttribute();
+#pragma warning disable CS0618 // byte[] overload is obsolete on 1.23 only; the span overload does not exist on 1.22.
                 tree.FromBytes(bytes);
+#pragma warning restore CS0618
                 inventory.FromTreeAttributes(tree);
                 for (int slot = 0; slot < inventory.Count; slot++)
                 {
@@ -155,13 +157,17 @@ internal sealed class PlayerRollbackState
         // two resets. Then mirror Entity.FromBytes: re-derive Stats from the restored tree, and
         // mark everything dirty for the (inert, dummy-network) client sync.
         var watchedBaseline = new TreeAttribute();
+#pragma warning disable CS0618 // see above
         watchedBaseline.FromBytes(_watchedAttributesBytes);
+#pragma warning restore CS0618
         TreeRestore.ApplyInPlace(entity.WatchedAttributes, watchedBaseline);
         entity.Stats.FromTreeAttributes(entity.WatchedAttributes);
         entity.WatchedAttributes.MarkAllDirty();
 
         var attributesBaseline = new TreeAttribute();
+#pragma warning disable CS0618 // see above
         attributesBaseline.FromBytes(_attributesBytes);
+#pragma warning restore CS0618
         TreeRestore.ApplyInPlace(entity.Attributes, attributesBaseline);
 
         // Position: read back into the existing server-side EntityPos instance (the sided
@@ -170,10 +176,7 @@ internal sealed class PlayerRollbackState
         // deferred teleport is needed: restores reset players before the snapshot columns are
         // reloaded, and the captured position lies in those columns by construction (the player
         // was standing there at capture time).
-        using (var reader = new BinaryReader(new MemoryStream(_positionBytes)))
-        {
-            EngineCompat.SidedPosOf(entity).FromBytes(reader);
-        }
+        EngineCompat.ReadEntityPos(EngineCompat.SidedPosOf(entity), _positionBytes);
 
         RestoreWorldData(client.WorldData);
         entity.UpdatePartitioning();
