@@ -504,10 +504,7 @@ internal sealed class WorldSession : IWorldSession
 
         IBlockAccessor accessor = _api.World.BlockAccessor;
         schematic.Init(accessor);
-        int placed = schematic.Place(
-            accessor, _api.World, origin, mode ?? schematic.ReplaceMode, replaceMetaBlocks: true);
-        schematic.PlaceDecors(accessor, origin);
-        return placed;
+        return EngineCompat.PlaceSchematic(schematic, accessor, _api.World, origin, mode ?? schematic.ReplaceMode);
     }
 
     /// <summary>Waits until the server has registered a client under <paramref name="name"/> with

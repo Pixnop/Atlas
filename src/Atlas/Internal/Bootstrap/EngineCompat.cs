@@ -36,7 +36,7 @@ namespace Atlas.Internal.Bootstrap;
 /// fast with the game version and the missing symbol named, never mid-scenario. Source rule that
 /// keeps the single binary working: outside this class, Atlas source never mentions an engine
 /// type or member that does not exist on every supported version.</para></remarks>
-internal static class EngineCompat
+internal static partial class EngineCompat
 {
     /// <summary>What every rollback handle costs when it is missing. Rollback degrades to a full
     /// host recycle rather than failing the boot, which is why these three are resolved on first
