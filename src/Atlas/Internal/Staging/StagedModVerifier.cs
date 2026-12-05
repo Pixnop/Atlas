@@ -115,6 +115,8 @@ internal static class StagedModVerifier
             AddRefusals(errors, root, loadedPaths, sources, engineErrors);
         }
 
+        AddSideRefusals(errors, root, loadedPaths, sources);
+
         if (errors.Count > 0)
         {
             throw new AtlasSetupException(string.Join('\n', errors));
@@ -256,6 +258,27 @@ internal static class StagedModVerifier
 
     private static bool IsUnder(string path, string folder)
         => path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    // The staged mods the engine left out of the mod list because their declared side does not
+    // include the server (the 1.23 loader disables them, logging at Notification level only). A mod
+    // that is loaded is never looked at, so engines that still load a client-only mod behave as before.
+    private static void AddSideRefusals(
+        List<string> errors,
+        string root,
+        HashSet<string> loadedPaths,
+        IReadOnlyDictionary<string, string> sources)
+    {
+        foreach ((string stagedPath, string source) in sources)
+        {
+            if (!loadedPaths.Contains(stagedPath)
+                && string.Equals(Path.GetDirectoryName(stagedPath), root, StringComparison.OrdinalIgnoreCase)
+                && StagedModSide.Read(stagedPath) is { } side
+                && !StagedModSide.IncludesServer(side))
+            {
+                errors.Add(StagedModSide.Describe(source, side));
+            }
+        }
+    }
 
     // The staged mods the engine left out of the mod list, checked against what it logged.
     private static void AddRefusals(

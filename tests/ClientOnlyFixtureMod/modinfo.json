@@ -1,0 +1,10 @@
+{
+  "type": "content",
+  "modid": "clientonlyfixture",
+  "name": "Atlas Client-only Fixture",
+  "version": "0.1.0",
+  "description": "Content mod that declares side Client, for the staged-mod side rule check.",
+  "authors": [ "Pixnop" ],
+  "side": "Client",
+  "dependencies": { "game": "" }
+}
