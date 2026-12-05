@@ -161,7 +161,7 @@ internal static class EngineProbes
     {
         var chunkThread = (ChunkServerThread)Atlas.Internal.Bootstrap.EngineCompat.ChunkThreadField.GetValue((ServerMain)api.World)!;
         var database = (GameDatabase)Atlas.Internal.Bootstrap.EngineCompat.GameDatabaseField.GetValue(chunkThread)!;
-        return database.GetSaveGame().ModData.GetValueOrDefault(key);
+        return database.GetSaveGame()!.ModData.GetValueOrDefault(key);
     }
 
     /// <summary>Creates the engine's role record for a player before it ever joins, on the given

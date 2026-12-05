@@ -102,7 +102,7 @@ public class ConsoleCommandsTests
         (ICoreServerAPI api, Func<Action<TextCommandResult>> callback) = FakeServer();
         Task<CommandResult> pending = ConsoleCommands.RunAsync(api, "/any", ConsoleCommands.Console());
 
-        callback()(new TextCommandResult { Status = EnumCommandStatus.Error, ErrorCode = errorCode });
+        callback()(new TextCommandResult { Status = EnumCommandStatus.Error, ErrorCode = errorCode! });
 
         CommandResult result = await pending;
         Assert.Equal(expected, result.Message);
@@ -132,7 +132,7 @@ public class ConsoleCommandsTests
 
         Assert.Equal(EnumCallerType.Console, caller.Type);
         Assert.Equal("admin", caller.CallerRole);
-        Assert.Equal(["*"], caller.CallerPrivileges);
+        Assert.Equal(["*"], caller.CallerPrivileges!);
         Assert.Equal(GlobalConstants.ConsoleGroup, caller.FromChatGroupId);
         Assert.Null(caller.Player);
     }

@@ -161,7 +161,8 @@ public sealed class StagedModBindingTests : IDisposable
     {
         // Read off the loaded instance by reflection: the loaded type is whichever assembly the
         // engine bound, so a compile-time reference would say nothing about it.
-        ModSystem system = api.ModLoader.GetModSystem(SystemName);
+        ModSystem system = api.ModLoader.GetModSystem(SystemName)
+            ?? throw new InvalidOperationException($"{SystemName} is not loaded.");
         return (string?)system.GetType().GetProperty("Build")!.GetValue(system);
     }
 

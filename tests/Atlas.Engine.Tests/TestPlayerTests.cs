@@ -54,7 +54,7 @@ public class TestPlayerTests
 
             await player.GiveItem("game:bread-spelt-perfect", 3);
 
-            ItemSlot activeSlot = player.Player.InventoryManager.ActiveHotbarSlot;
+            ItemSlot activeSlot = player.Player.InventoryManager.ActiveHotbarSlot!;
             Assert.NotNull(activeSlot.Itemstack);
             Assert.Equal("game:bread-spelt-perfect", activeSlot.Itemstack.Item.Code.ToString());
             Assert.Equal(3, activeSlot.Itemstack.StackSize);
@@ -74,7 +74,7 @@ public class TestPlayerTests
 
             await player.GiveItem("game:flint", 1);
 
-            ItemSlot activeSlot = player.Player.InventoryManager.ActiveHotbarSlot;
+            ItemSlot activeSlot = player.Player.InventoryManager.ActiveHotbarSlot!;
             Assert.NotNull(activeSlot.Itemstack);
             Assert.Equal("game:flint", activeSlot.Itemstack.Item.Code.ToString());
         });
@@ -156,10 +156,10 @@ public class TestPlayerTests
             await alice.GiveItem("game:flint", 2);
             await bob.GiveItem("game:bread-spelt-perfect", 3);
 
-            Assert.Equal("game:flint", alice.Player.InventoryManager.ActiveHotbarSlot.Itemstack!.Item.Code.ToString());
-            Assert.Equal(2, alice.Player.InventoryManager.ActiveHotbarSlot.Itemstack.StackSize);
-            Assert.Equal("game:bread-spelt-perfect", bob.Player.InventoryManager.ActiveHotbarSlot.Itemstack!.Item.Code.ToString());
-            Assert.Null(carol.Player.InventoryManager.ActiveHotbarSlot.Itemstack);
+            Assert.Equal("game:flint", alice.Player.InventoryManager.ActiveHotbarSlot!.Itemstack!.Item.Code.ToString());
+            Assert.Equal(2, alice.Player.InventoryManager.ActiveHotbarSlot!.Itemstack.StackSize);
+            Assert.Equal("game:bread-spelt-perfect", bob.Player.InventoryManager.ActiveHotbarSlot!.Itemstack!.Item.Code.ToString());
+            Assert.Null(carol.Player.InventoryManager.ActiveHotbarSlot!.Itemstack);
         });
     }
 

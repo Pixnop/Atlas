@@ -53,7 +53,7 @@ public class PlayerRollbackTests
         await host.RunScenarioAsync(async world =>
         {
             await player.GiveItem("game:flint", 8);
-            IInventory hotbar = player.Player.InventoryManager.GetHotbarInventory();
+            IInventory hotbar = player.Player.InventoryManager.GetHotbarInventory()!;
             Item? flint = world.Api.World.GetItem(new AssetLocation("game:flint"));
             Assert.NotNull(flint);
             hotbar[hotbarSlot + 1]!.Itemstack = new ItemStack(flint, 7);
@@ -75,7 +75,7 @@ public class PlayerRollbackTests
             Assert.True(player.IsConnected, "the captured player must survive the rollback");
             Assert.Equal(baselinePos, player.Position);
 
-            IInventory hotbar = player.Player.InventoryManager.GetHotbarInventory();
+            IInventory hotbar = player.Player.InventoryManager.GetHotbarInventory()!;
             ItemSlot slot = hotbar[hotbarSlot]!;
             Assert.Equal("game:flint", slot.Itemstack?.Collectible?.Code.ToString());
             Assert.Equal(1, slot.Itemstack!.StackSize);
