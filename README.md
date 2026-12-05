@@ -407,7 +407,7 @@ Each row is the latest patch of its minor available on the stable CDN; 1.18.0 th
 entirely. The supported floor is Vintage Story 1.21.0, with 1.20.x compatible best-effort
 (same measured surface, one weekly sweep lane instead of a per-push one). Two versions run
 on every push, the floor 1.21.7 and the latest stable 1.22.7, each splitting the engine E2E
-suite into three whole-class shards in [ci.yml](.github/workflows/ci.yml); every other row,
+suite into four whole-class shards in [ci.yml](.github/workflows/ci.yml); every other row,
 1.22.0 through 1.22.6 included, is covered by the weekly sweep, which fails its run when a
 version at or above the floor comes back as anything other than compatible. The pre-1.22
 rows reflect the live verification of 2026-07-13 (full engine E2E suite plus samples on
@@ -419,7 +419,7 @@ from the Actions tab.
 ### Vintage Story 1.23
 
 Vintage Story 1.23 pre-releases are tracked, not supported until 1.23.0: the supported range
-stays 1.21.0 to 1.22.7. The weekly sweep runs the engine suite and the samples on the newest
+stays 1.21.0 to 1.22.7. The weekly sweep runs the engine suite and the samples on the pinned
 pre-release from the one build made against the release API, and builds the solution against
 it, as advisory legs that never fail the sweep; pull requests also build against it in a job
 that is not required. Atlas needs no separate build for it. Five changes in 1.23 reach the
@@ -440,7 +440,7 @@ scenarios themselves:
   are read as strict JSON on 1.23 and looked up by player UID only. A file that does not parse
   stops the server, so data files seeded through `[AtlasDataFiles]` must be valid JSON.
 - Entries in a mod folder whose name starts with a dot are ignored by the loader.
-- **Boats exit forward.** The 1.23 boat seat exits 0.9 blocks forward of the seat and refuses
+- The 1.23 boat seat exits 0.9 blocks forward of the seat and refuses
   to unmount when it finds no exit position, so `Dismount()` can return false and a player
   lands farther from the boat than before.
 
