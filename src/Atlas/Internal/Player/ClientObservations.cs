@@ -11,6 +11,12 @@ using Vintagestory.Common;
 
 namespace Atlas.Internal.Player;
 
+/// <summary>Dequeues the next packet of a player's receive buffer.</summary>
+/// <param name="data">The packet's buffer, valid up to <paramref name="length"/> bytes.</param>
+/// <param name="length">The number of valid bytes.</param>
+/// <returns><see langword="false"/> when the buffer is empty.</returns>
+internal delegate bool ClientMessageReader(out byte[] data, out int length);
+
 /// <summary>Takes one test player's dummy client connection's packets out on every server pass,
 /// keeps and stamps the kinds it decodes and drops the rest, and decodes what it kept when a
 /// scenario reads, exposed as <see cref="IClientObservations"/>.</summary>
@@ -18,8 +24,8 @@ namespace Atlas.Internal.Player;
 /// server-to-client TCP send ends in <c>DummyNetConnection.Send</c> or
 /// <c>SendPreparedPacket</c>, which enqueue the serialized <c>Packet_Server</c> bytes, never
 /// compressed for a singleplayer-type client, into the shared <c>DummyNetwork</c>'s client
-/// receive buffer under the engine's own lock. <c>DummyTcpNetClient.ReadMessage()</c>, the exact
-/// call a real client's network loop makes, dequeues them under the same lock; nothing else ever
+/// receive buffer under the engine's own lock. <c>EngineCompat.TryReadFromServer</c>, which does what
+/// a real client's network read does, dequeues them under the same lock; nothing else ever
 /// reads that buffer, so draining it here on the game thread is both race-free and the only
 /// consumer. <c>SendPacketFast</c>'s in-process shortcut (<c>SendServerPacketDirectly</c>) is a
 /// no-op without a client process and falls through to the same serialized send.</para>
@@ -28,8 +34,8 @@ namespace Atlas.Internal.Player;
 /// per pass) only dequeues: it reads each message's packet id off its first bytes
 /// (<see cref="ServerPacketId"/>, no deserialization), drops the message when its kind is not one
 /// this class decodes, and parks the bytes of the others with the tick of the pass and the next
-/// sequence number, with no allocation of its own beyond the list's growth (the engine's
-/// <c>ReadMessage</c> allocates the message wrapper, as it always did). A read
+/// sequence number, with no allocation of its own beyond the list's growth (the engine's own
+/// packet buffers are parked as they are, not copied). A read
 /// (<see cref="Drain"/>) parks whatever is still in the engine queue (stamped with the tick
 /// of the read), then decodes the parked list in order. Decoding in the listener would put every
 /// decode bug, and the cost of every chunk packet, inside the server pass: a throw in a tick
@@ -102,7 +108,7 @@ internal sealed class ClientObservations : IClientObservations
         = typeof(IEventAPI).GetMethod("UnregisterEventBusListener", [typeof(EventBusListenerDelegate)]);
 
     private readonly ICoreServerAPI _api;
-    private readonly Func<NetIncomingMessage?> _readMessage;
+    private readonly ClientMessageReader _tryRead;
     private readonly Func<int> _tick;
     private readonly string _ownPlayerUid;
     private readonly EventBusListenerDelegate _onRestored;
@@ -133,17 +139,17 @@ internal sealed class ClientObservations : IClientObservations
     /// <param name="api">The live server API: particle-provider registry, network channel
     /// registry, and the event bus the restored-world hook fires on and the tick listener
     /// registers on.</param>
-    /// <param name="readMessage">Dequeues the next packet from the player's dummy client
-    /// connection's receive buffer, or <see langword="null"/> when it is empty
-    /// (<c>DummyTcpNetClient.ReadMessage</c>).</param>
+    /// <param name="tryRead">Dequeues the next packet from the player's dummy client
+    /// connection's receive buffer, or returns <see langword="false"/> when it is empty
+    /// (<c>EngineCompat.TryReadFromServer</c>).</param>
     /// <param name="tick">The harness tick, <c>TickSource.TickCount</c>: the unit the stamps are
     /// taken in. A delegate so a pure test can drive it.</param>
     /// <param name="ownPlayerUid">The uid of the player this instance observes, to tell the
     /// player-data packets about itself from the ones about others.</param>
-    public ClientObservations(ICoreServerAPI api, Func<NetIncomingMessage?> readMessage, Func<int> tick, string ownPlayerUid)
+    public ClientObservations(ICoreServerAPI api, ClientMessageReader tryRead, Func<int> tick, string ownPlayerUid)
     {
         _api = api;
-        _readMessage = readMessage;
+        _tryRead = tryRead;
         _tick = tick;
         _ownPlayerUid = ownPlayerUid;
         _onRestored = OnWorldRestored;
@@ -275,13 +281,13 @@ internal sealed class ClientObservations : IClientObservations
         Park(_tick());
         foreach (ParkedMessage parked in _parked)
         {
-            if (ServerPacketId.TryRead(parked.Message.message, parked.Message.messageLength, out int id)
+            if (ServerPacketId.TryRead(parked.Data, parked.Length, out int id)
                 && ServerPacketId.ChangesEntityPresence(id))
             {
                 try
                 {
                     Packet_Server packet = Packet_ServerSerializer.DeserializeBuffer(
-                        parked.Message.message, parked.Message.messageLength, new Packet_Server());
+                        parked.Data, parked.Length, new Packet_Server());
                     Apply(packet, parked.Tick, parked.Sequence);
                 }
                 catch (Exception)
@@ -377,8 +383,7 @@ internal sealed class ClientObservations : IClientObservations
         IWorldAccessor world)
     {
         IParticlePropertiesProvider provider = createProvider(packet.ParticlePropertyProviderClassName);
-        using var reader = new BinaryReader(new MemoryStream(packet.Data));
-        provider.FromBytes(reader, world);
+        EngineCompat.ReadParticleProvider(provider, packet.Data, world);
         provider.Init(world.Api);
         if (provider is SimpleParticleProperties simple)
         {
@@ -603,16 +608,15 @@ internal sealed class ClientObservations : IClientObservations
     /// <param name="tick">The tick to stamp with.</param>
     private void Park(int tick)
     {
-        NetIncomingMessage? message;
-        while ((message = _readMessage()) != null)
+        while (_tryRead(out byte[] data, out int length))
         {
             // Every message takes a sequence number, kept or not: Sequence is the position in the
             // total order the player received everything in.
             int sequence = _sequence++;
-            if (ServerPacketId.ShouldPark(message.message, message.messageLength))
+            if (ServerPacketId.ShouldPark(data, length))
             {
-                _parked.Add(new ParkedMessage(message, tick, sequence));
-                _unreadBytes += message.messageLength;
+                _parked.Add(new ParkedMessage(data, length, tick, sequence));
+                _unreadBytes += length;
             }
         }
     }
@@ -636,7 +640,7 @@ internal sealed class ClientObservations : IClientObservations
             try
             {
                 Packet_Server packet = Packet_ServerSerializer.DeserializeBuffer(
-                    parked.Message.message, parked.Message.messageLength, new Packet_Server());
+                    parked.Data, parked.Length, new Packet_Server());
                 packetId = packet.Id;
                 Apply(packet, parked.Tick, parked.Sequence);
             }
@@ -750,5 +754,5 @@ internal sealed class ClientObservations : IClientObservations
     }
 
     /// <summary>One packet taken out of the receive buffer: its bytes, and where it fell.</summary>
-    private readonly record struct ParkedMessage(NetIncomingMessage Message, int Tick, int Sequence);
+    private readonly record struct ParkedMessage(byte[] Data, int Length, int Tick, int Sequence);
 }

@@ -42,7 +42,7 @@ internal sealed class TestPlayer : ITestPlayer
         _client = client;
         _ticks = ticks;
         _connection = connection;
-        Observations = new ClientObservations(api, connection.TcpClient.ReadMessage, () => ticks.TickCount, client.Player.PlayerUID);
+        Observations = new ClientObservations(api, (out byte[] data, out int length) => EngineCompat.TryReadFromServer(connection.TcpNetwork, out data, out length), () => ticks.TickCount, client.Player.PlayerUID);
         ChunkSends = new ChunkSendRecord(server, client);
     }
 
