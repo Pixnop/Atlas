@@ -34,6 +34,7 @@ jobs:
       contents: read
     outputs:
       matrix: ${{ steps.compute.outputs.matrix }}
+      pre-matrix: ${{ steps.compute.outputs.pre-matrix }}
     steps:
       - name: Compute matrix
         id: compute
@@ -44,13 +45,20 @@ jobs:
         run: |
           set -e
           INPUT="$VERSIONS_INPUT"
+          # Pre-releases (a version with -pre or -rc) run in their own advisory job: tracked,
+          # not supported until the stable release. Bump the default by hand.
+          PRE_DEFAULT='["1.23.0-pre.2"]'
           if [ -n "$INPUT" ]; then
-            JSON=$(echo "$INPUT" | tr ',' ' ' | tr -s ' ' '\n' | grep -v '^$' | jq -R . | jq -sc .)
+            ALL=$(echo "$INPUT" | tr ',' ' ' | tr -s ' ' '\n' | grep -v '^$' | jq -R . | jq -sc .)
+            JSON=$(echo "$ALL" | jq -c 'map(select(test("-(pre|rc)") | not))')
+            PRE=$(echo "$ALL" | jq -c 'map(select(test("-(pre|rc)")))')
           else
             JSON='["1.18.15","1.19.8","1.20.12","1.21.7","1.22.0","1.22.1","1.22.2","1.22.3","1.22.4","1.22.5","1.22.6","1.22.7"]'
+            PRE="$PRE_DEFAULT"
           fi
           echo "matrix=$JSON" >> "$GITHUB_OUTPUT"
-          echo "Resolved matrix: $JSON"
+          echo "pre-matrix=$PRE" >> "$GITHUB_OUTPUT"
+          echo "Resolved matrix: $JSON, pre-release matrix: $PRE"
 
   sweep:
     name: Sweep VS ${{ matrix.vs-version }}
@@ -162,9 +170,132 @@ jobs:
           path: compat-${{ matrix.vs-version }}.txt
           if-no-files-found: error
 
+  # Advisory: a pre-release is tracked, not supported until its stable release, so nothing here
+  # can fail the sweep. The leg runs the configuration consumers get: one build against the
+  # release API (1.22.2, what Atlas ships against), run on the pre-release, with the first run
+  # after switching installs spent on the engine staging a copy of the pre-release's assemblies
+  # (it fails by design, as in the prebuilt cross-install lane). The last step then builds the
+  # solution against the pre-release itself, which reports the source rule.
+  sweep-pre:
+    name: Pre-release VS ${{ matrix.vs-version }} (advisory)
+    needs: prepare
+    if: needs.prepare.outputs.pre-matrix != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    env:
+      VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: "30000"
+      VS_API_VERSION: "1.22.2"
+    strategy:
+      fail-fast: false
+      matrix:
+        vs-version: ${{ fromJSON(needs.prepare.outputs.pre-matrix) }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup release API install
+        id: vs-api
+        uses: ./.github/actions/setup-vintage-story
+        with:
+          version: ${{ env.VS_API_VERSION }}
+          dir: vs-api
+          cache-key-suffix: -pre-api
+          export-env: "false"
+
+      - name: Setup pre-release install
+        id: vs-pre
+        uses: ./.github/actions/setup-vintage-story
+        with:
+          version: ${{ matrix.vs-version }}
+          dir: vs-pre
+          cache-key-suffix: -pre-run
+          export-env: "false"
+
+      - name: Build against the release API
+        id: build-api
+        continue-on-error: true
+        env:
+          VINTAGE_STORY: ${{ steps.vs-api.outputs.path }}
+        run: dotnet build Atlas.slnx -c Release
+
+      - name: Prime the staged copy on the pre-release
+        if: steps.build-api.outcome == 'success'
+        continue-on-error: true
+        env:
+          VINTAGE_STORY: ${{ steps.vs-pre.outputs.path }}
+        run: |
+          dotnet test tests/Atlas.Engine.Tests -c Release --no-build --filter "FullyQualifiedName~SmokeTests"
+          dotnet test samples/Sample.Scenarios -c Release --no-build --filter "Category=E2E"
+
+      - name: E2E tests - Atlas.Engine.Tests
+        id: e2e-engine
+        if: steps.build-api.outcome == 'success'
+        continue-on-error: true
+        env:
+          VINTAGE_STORY: ${{ steps.vs-pre.outputs.path }}
+        run: |
+          dotnet test tests/Atlas.Engine.Tests \
+            -c Release \
+            --no-build \
+            --filter "Category=E2E" \
+            --blame-hang-timeout 10m \
+            --logger "trx;LogFileName=pre-e2e-engine-tests.trx" \
+            --results-directory TestResults
+
+      - name: E2E tests - Sample.Scenarios
+        id: e2e-sample
+        if: steps.build-api.outcome == 'success'
+        continue-on-error: true
+        env:
+          VINTAGE_STORY: ${{ steps.vs-pre.outputs.path }}
+        run: |
+          dotnet test samples/Sample.Scenarios \
+            -c Release \
+            --no-build \
+            --filter "Category=E2E" \
+            --logger "trx;LogFileName=pre-e2e-sample-scenarios.trx" \
+            --results-directory TestResults
+
+      - name: Build against the pre-release
+        id: build-pre
+        continue-on-error: true
+        env:
+          VINTAGE_STORY: ${{ steps.vs-pre.outputs.path }}
+        run: dotnet build Atlas.slnx -c Release
+
+      - name: Verdict
+        if: always()
+        run: |
+          set -e
+          VERSION="${{ matrix.vs-version }}"
+          NOTE="build against the release API: ${{ steps.build-api.outcome }}, Atlas.Engine.Tests: ${{ steps.e2e-engine.outcome }}, Sample.Scenarios: ${{ steps.e2e-sample.outcome }}, build against the pre-release: ${{ steps.build-pre.outcome }}"
+          echo "${VERSION}|pre-release|${NOTE}" > "compat-${VERSION}.txt"
+          cat "compat-${VERSION}.txt"
+          {
+            echo "### VS ${VERSION}: pre-release (advisory)"
+            echo ""
+            echo "- ${NOTE}"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verdict artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compat-${{ matrix.vs-version }}
+          path: compat-${{ matrix.vs-version }}.txt
+          if-no-files-found: error
+
   aggregate:
     name: Aggregate results
-    needs: [prepare, sweep]
+    needs: [prepare, sweep, sweep-pre]
     if: always()
     runs-on: ubuntu-24.04
     # Least privilege, declared per job as the scanner asks: nothing here writes to the
@@ -184,17 +315,19 @@ jobs:
       # supported range is different. Since ci.yml stopped running 1.22.0 to 1.22.3 on every
       # push, this sweep is the only thing left watching them, and a sweep that can only ever
       # be green is not watching anything. So: anything at or above the floor (1.21.7) that
-      # comes back other than "compatible" fails this job. Widen the floor when the README's
+      # comes back other than "compatible" fails this job. Pre-release legs (status "pre-release") are
+      # advisory and left out of that check. Widen the floor when the README's
       # supported range moves.
       - name: Render consolidated summary
         env:
           SUPPORTED_FLOOR: "1.21.7"
           SWEPT_VERSIONS: ${{ needs.prepare.outputs.matrix }}
+          PRE_SWEPT_VERSIONS: ${{ needs.prepare.outputs.pre-matrix }}
         run: |
           set -e
           # A missing verdict is not a pass. Count what the matrix asked for and compare, so a
           # sweep leg that died before writing its file cannot read as an empty regression list.
-          EXPECTED=$(printf '%s' "$SWEPT_VERSIONS" | jq 'length')
+          EXPECTED=$(( $(printf '%s' "$SWEPT_VERSIONS" | jq 'length') + $(printf '%s' "$PRE_SWEPT_VERSIONS" | jq 'length') ))
           {
             echo "## Version compatibility sweep results"
             echo ""
@@ -209,6 +342,9 @@ jobs:
             SEEN=$((SEEN + 1))
             IFS='|' read -r VERSION STATUS NOTE < "$f"
             echo "| $VERSION | $STATUS | $NOTE |" >> "$GITHUB_STEP_SUMMARY"
+
+            # Pre-releases are advisory: shown, never part of the floor check below.
+            [ "$STATUS" = "pre-release" ] && continue
 
             # Supported means "at or above the floor": sort -V puts the floor first only when
             # the version is greater than or equal to it.

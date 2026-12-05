@@ -338,6 +338,35 @@ jobs:
       - name: Run the quickstart check
         run: python3 .github/scripts/check-quickstart.py --repo-root . --work-dir "$RUNNER_TEMP/quickstart-check"
 
+  # Advisory: 1.23 pre-releases are tracked, not supported until 1.23.0, so this job can be red
+  # without blocking the pull request (do not mark it required, and continue-on-error keeps the
+  # run itself green). It only reports the source rule: the solution still compiles against the
+  # pre-release's API. The runtime side is the weekly sweep (compat.yml). Bump the pinned
+  # version by hand when a newer pre-release ships.
+  build-pre-release:
+    name: Build against VS 1.23.0-pre.2 (advisory)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup pre-release Vintage Story server
+        uses: ./.github/actions/setup-vintage-story
+        with:
+          version: "1.23.0-pre.2"
+          cache-key-suffix: -pre-build
+
+      - name: Build
+        run: dotnet build Atlas.slnx -c Release
+
   # The prebuilt path (issue #49): build the samples ONCE against the primary install, then run
   # them unmodified (--no-build) on the floor install, again on the floor (idempotence: nothing
   # left to stage), and BACK on the primary (re-staging in the other direction), all from the one
