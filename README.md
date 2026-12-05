@@ -390,6 +390,7 @@ version's own dlls and runs the full E2E suite on a real embedded server:
 
 | Version | Status | Notes |
 |---------|--------|-------|
+| 1.23.0-pre.2 | Pre-release, tracked | Tracked, not supported until 1.23.0: the engine suite, the staging scenarios and the samples run green on the 1.22 build, swept weekly as an advisory leg; the solution also compiles against it |
 | 1.22.7 | Compatible | All E2E scenarios green, tested on every push (latest stable) |
 | 1.22.4-1.22.6 | Compatible | Build verified (the 1.22.4 nullable-inventory annotation is handled); swept weekly, not tested per push |
 | 1.22.3 | Compatible | All E2E scenarios green; swept weekly, not tested per push |
@@ -414,6 +415,29 @@ rows reflect the live verification of 2026-07-13 (full engine E2E suite plus sam
 [docs/specs/2026-07-12-pre-122-compat.md](docs/specs/2026-07-12-pre-122-compat.md)); the
 sweep re-runs weekly and can be triggered manually with `gh workflow run compat.yml` or
 from the Actions tab.
+
+### Vintage Story 1.23
+
+Vintage Story 1.23 pre-releases are tracked, not supported until 1.23.0: the supported range
+stays 1.21.0 to 1.22.7. The weekly sweep runs the engine suite and the samples on the newest
+pre-release from the one build made against the release API, and builds the solution against
+it, as advisory legs that never fail the sweep; pull requests also build against it in a job
+that is not required. Atlas needs no separate build for it. Four changes in 1.23 reach the
+scenarios themselves:
+
+- The seed splits. `WorldOptions.Seed` is the world generation seed, and the scenarios see it
+  as `SeedWorldgen` on 1.23 (and `WorldManager.Seed` before). On 1.23 `World.Seed`, which the
+  calendar, the weather and client randomness use, is random per world, as on a real 1.23
+  server. A mod that seeds its own generation from `WorldManager.Seed` gets a different value
+  per world there and has to read `SeedWorldgen` to stay deterministic.
+- A mod whose declared side does not include the server is disabled by the 1.23 loader.
+  Staging such a mod with `[AtlasMod]` would leave it absent, so the boot fails with an
+  `AtlasSetupException` naming it, on every game version (the side is read from `modinfo.json`,
+  or from the `ModInfo` attribute of a dll).
+- The player data files (`playerdata`, `playergroups`, `playersbanned`, `playerswhitelisted`)
+  are read as strict JSON on 1.23 and looked up by player UID only. A file that does not parse
+  stops the server, so data files seeded through `[AtlasDataFiles]` must be valid JSON.
+- Entries in a mod folder whose name starts with a dot are ignored by the loader.
 
 ### Multi-install runs: no rebuild needed
 
