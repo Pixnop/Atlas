@@ -222,7 +222,8 @@ public interface ITestPlayer
     /// Measured on a vanilla raft, and from a corner on a sailed boat: a player in the middle of
     /// a block stayed there and rose 0.1 blocks, and one on a block's corner, where
     /// <see cref="TeleportTo"/> puts a player, moved half a block on each axis. A mount's seat
-    /// applies its own rule.</para></remarks>
+    /// applies its own rule: on 1.23 a boat seat exits 0.9 blocks forward of the seat and can
+    /// refuse to unmount, in which case this returns false.</para></remarks>
     bool Dismount();
 
     /// <summary>Sends a chat line as the client would: a leading <c>/</c> runs a command through

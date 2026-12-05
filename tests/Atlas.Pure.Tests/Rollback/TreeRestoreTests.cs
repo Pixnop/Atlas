@@ -50,7 +50,7 @@ public class TreeRestoreTests
         TreeRestore.ApplyInPlace(live, baseline);
 
         Assert.Equal(0, live.GetInt("deaths"));
-        Assert.Equal(1500f, live.GetTreeAttribute("hunger").GetFloat("currentsaturation"));
+        Assert.Equal(1500f, live.GetTreeAttribute("hunger")!.GetFloat("currentsaturation"));
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class TreeRestoreTests
 
         TreeRestore.ApplyInPlace(live, baseline);
 
-        Assert.Same(liveInner, live.GetTreeAttribute("outer").GetTreeAttribute("inner"));
+        Assert.Same(liveInner, live.GetTreeAttribute("outer")!.GetTreeAttribute("inner"));
         Assert.Equal(1, liveInner.GetInt("value"));
         Assert.False(liveInner.HasAttribute("extra"));
     }
@@ -97,7 +97,7 @@ public class TreeRestoreTests
 
         TreeRestore.ApplyInPlace(live, baseline);
 
-        Assert.Equal(2, live.GetTreeAttribute("shape").GetInt("depth"));
+        Assert.Equal(2, live.GetTreeAttribute("shape")!.GetInt("depth"));
     }
 
     [Fact]

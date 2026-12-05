@@ -1,5 +1,5 @@
-using System.Reflection;
 using Vintagestory.API.MathTools;
+using Vintagestory.Server;
 
 namespace Atlas.Engine.Tests;
 
@@ -75,21 +75,7 @@ public class JoinAssetsBuildGuardTests
     /// sets <c>packet</c>, dedicated - or a joining client's send path - bumps <c>Length</c>),
     /// exactly as the guard under test does.</summary>
     private static bool AssetsBuildSignalSettled(IWorldSession world)
-    {
-        object server = world.Api.World;
-        FieldInfo boxField = server.GetType().GetField(
-            "serverAssetsPacket", BindingFlags.NonPublic | BindingFlags.Instance)
+        => ServerAssetsBuildProbe.TryCreate((ServerMain)world.Api.World)?.IsBuilt()
             ?? throw new InvalidOperationException(
                 "ServerMain.serverAssetsPacket not found; the engine shape drifted.");
-        object box = boxField.GetValue(server)!;
-        FieldInfo packetField = box.GetType().GetField(
-            "packet", BindingFlags.NonPublic | BindingFlags.Instance)
-            ?? throw new InvalidOperationException(
-                "serverAssetsPacket.packet not found; the engine shape drifted.");
-        FieldInfo lengthField = box.GetType().GetField(
-            "Length", BindingFlags.Public | BindingFlags.Instance)
-            ?? throw new InvalidOperationException(
-                "serverAssetsPacket.Length not found; the engine shape drifted.");
-        return packetField.GetValue(box) != null || (int)lengthField.GetValue(box)! != 0;
-    }
 }

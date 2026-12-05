@@ -12,7 +12,9 @@ namespace Atlas.Internal.Hosting;
 /// <remarks><para>The engine flow being probed (verified by decompile, identical on 1.20.12,
 /// 1.21.7 and 1.22.3): <c>ServerMain.Launch()</c> queues <c>BuildServerAssetsPacket</c> on a
 /// TyronThreadPool thread at boot (WorldReady phase, unconditionally - join or no join), and
-/// the private <c>ServerMain.serverAssetsPacket</c> box publishes its completion: non-dedicated
+/// the private <c>ServerMain.serverAssetsPacket</c> publishes its completion. On 1.23 it is a
+/// <c>byte[]</c>, null until the build assigns the compressed packet at its very end. Before that
+/// it is a box: non-dedicated
 /// builds (the Atlas case) assign the box's <c>packet</c> field, dedicated ones serialize into
 /// the box and bump its <c>Length</c>. That is the exact state the engine's own
 /// <c>WaitOnBuildServerAssetsPacket</c> polls while a joining player's <c>HandleRequestJoin</c>
@@ -39,14 +41,16 @@ internal sealed class ServerAssetsBuildProbe
     /// its wait behind <see cref="WarnProbeMissingOnce"/>.</summary>
     private static (FieldInfo Packet, FieldInfo Length)? _boxFields;
 
-    private readonly object _box;
-    private readonly FieldInfo _packet;
-    private readonly FieldInfo _length;
+    // The box shape (packet/Length), or null on the byte[] shape, where the field itself is the signal.
+    private readonly object _owner;
+    private readonly FieldInfo _field;
+    private readonly (FieldInfo Packet, FieldInfo Length)? _fields;
 
-    private ServerAssetsBuildProbe(object box, (FieldInfo Packet, FieldInfo Length) fields)
+    private ServerAssetsBuildProbe(object owner, FieldInfo field, (FieldInfo Packet, FieldInfo Length)? fields)
     {
-        _box = box;
-        (_packet, _length) = fields;
+        _owner = owner;
+        _field = field;
+        _fields = fields;
     }
 
     /// <summary>Creates a probe over <paramref name="server"/>'s assets-packet box, or returns
@@ -60,14 +64,27 @@ internal sealed class ServerAssetsBuildProbe
         Justification = "Reads the engine's non-public completion signal for the background assets build; a missing field (engine layout drift) degrades to skipping the waits with a one-time warning instead of failing the run.")]
     public static ServerAssetsBuildProbe? TryCreate(ServerMain server)
     {
-        object? box = BoxField.Value?.GetValue(server);
+        FieldInfo? field = BoxField.Value;
+        if (field == null)
+        {
+            return null;
+        }
+
+        // The field's declared type picks the shape, not its value: a byte[] (1.23) is null until
+        // the build assigns it, so a null value must read as "not built yet", never as drift.
+        if (field.FieldType == typeof(byte[]))
+        {
+            return new ServerAssetsBuildProbe(server, field, null);
+        }
+
+        object? box = field.GetValue(server);
         if (box == null)
         {
             return null;
         }
 
         _boxFields ??= AssetsBuildSignal.ResolveBoxFields(box.GetType());
-        return _boxFields is { } fields ? new ServerAssetsBuildProbe(box, fields) : null;
+        return _boxFields is { } fields ? new ServerAssetsBuildProbe(box, field, fields) : null;
     }
 
     /// <summary>Reads the completion signal: one pass of the dispose-side poll, and the whole
@@ -76,7 +93,9 @@ internal sealed class ServerAssetsBuildProbe
     /// could read it).</summary>
     /// <returns>Whether the background build has settled.</returns>
     public bool IsBuilt()
-        => AssetsBuildSignal.IsBuilt(_packet.GetValue(_box) != null, (int)_length.GetValue(_box)!);
+        => _fields is { } f
+            ? AssetsBuildSignal.IsBuilt(f.Packet.GetValue(_owner) != null, (int)f.Length.GetValue(_owner)!)
+            : _field.GetValue(_owner) != null;
 
     /// <summary>Logs the engine-layout-drift warning once per process: hosts recycle many times
     /// per suite and the drift is a per-game-version fact, not a per-wait one.</summary>

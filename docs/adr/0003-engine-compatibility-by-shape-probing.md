@@ -56,8 +56,8 @@ same version cannot be told from vanilla, the same limit that makes staging comp
 - The compat surface is only as good as its matrix: shape probing catches layout drift,
   never behavioral change, so the version matrix stays the authority on behavior.
 - New engine touchpoints have to be pushed through `EngineCompat` deliberately. The
-  reflection lookups in `WorldSnapshot.Create` are the one place that still resolves its own
-  handles.
+  reflection lookups in `WorldSnapshot.Create` and `ServerAssetsBuildProbe` (the assets packet
+  is a `byte[]` on 1.23 and a box before) are the places that still resolve their own handles.
 
 ## Source files
 

@@ -97,20 +97,18 @@ internal static class DummyClientConnector
                     "cannot join a test player on this server.");
         }
 
-        var dummyClient = new DummyTcpNetClient();
-        dummyClient.SetNetwork(tcpNetwork);
-
-        // DummyTcpNetServer.ReadMessage() synthesizes the NetworkMessageType.Connect event itself,
-        // the first time its receive buffer has any queued packet - queuing the first packet
-        // doubles as connecting; no separate connect step exists or is needed. The packets are
-        // then dequeued in the order they were sent, so the token query really is the first Data
-        // message the server sees.
+        // There is no separate connect step: the first queued packet is the connection. On 1.21
+        // and 1.22 the server's message read synthesizes the NetworkMessageType.Connect event when
+        // its receive buffer first holds a packet, and that event creates the ConnectedClient. On
+        // 1.23 the client exists only after the first Data packet, and only when that packet is the
+        // id 33 token query (see HandshakePackets). The packets are dequeued in the order they were
+        // sent, so the token query really is the first Data message the server sees.
         foreach (Packet_Client packet in HandshakePackets(playerName))
         {
-            dummyClient.Send(Serialize(packet));
+            EngineCompat.SendToServer(tcpNetwork, Serialize(packet));
         }
 
-        return new DummyPlayerConnection(dummyClient, dummyTcpServer, dummyUdpServer, tcpSlot);
+        return new DummyPlayerConnection(tcpNetwork, dummyTcpServer, dummyUdpServer, tcpSlot);
     }
 
     /// <summary>Releases the TCP slot <paramref name="connection"/> claimed, so a failed join
@@ -153,7 +151,7 @@ internal static class DummyClientConnector
             RequestJoin = new Packet_ClientRequestJoin { Language = languageCode },
         };
 
-        connection.TcpClient.Send(Serialize(requestJoin));
+        EngineCompat.SendToServer(connection.TcpNetwork, Serialize(requestJoin));
     }
 
     /// <summary>Sends packets 26 (<c>ClientLoaded</c>) and 29 (<c>PlayerReady</c>) over an
@@ -175,8 +173,8 @@ internal static class DummyClientConnector
     /// at its own <c>client.Player.client == client</c> guard.</remarks>
     public static void SendClientLoadedAndReady(DummyPlayerConnection connection)
     {
-        connection.TcpClient.Send(Serialize(new Packet_Client { Id = 26 })); // PacketHandlers[26] = HandleClientLoaded
-        connection.TcpClient.Send(Serialize(new Packet_Client { Id = 29 })); // PacketHandlers[29] = HandlePlayerReady
+        EngineCompat.SendToServer(connection.TcpNetwork, Serialize(new Packet_Client { Id = 26 })); // PacketHandlers[26] = HandleClientLoaded
+        EngineCompat.SendToServer(connection.TcpNetwork, Serialize(new Packet_Client { Id = 29 })); // PacketHandlers[29] = HandlePlayerReady
     }
 
     /// <summary>Sends packet 4 (<c>ChatLine</c>) over an already-joined dummy connection, exactly
@@ -206,7 +204,7 @@ internal static class DummyClientConnector
             },
         };
 
-        connection.TcpClient.Send(Serialize(chat));
+        EngineCompat.SendToServer(connection.TcpNetwork, Serialize(chat));
     }
 
     /// <summary>Registers the joined client's UDP endpoint, so a later disconnect (e.g. embedded
@@ -249,18 +247,18 @@ internal static class DummyClientConnector
     /// (id 33) and then the identification (id 1).</summary>
     /// <param name="playerName">The player name to identify as.</param>
     /// <returns>The two packets, token query first.</returns>
-    /// <remarks>Mimics the real client handshake (token query first), required since Stratum's
-    /// first-packet gate (2026-08-24) and harmless on vanilla. Stratum no longer creates the
-    /// <c>ConnectedClient</c> on the Connect event: it creates it on the first
-    /// <c>NetworkMessageType.Data</c> message, and only when that packet's id is 15
-    /// (<c>ServerQuery</c>) or 33 (<c>LoginTokenQuery</c>) - any other first packet is dropped
-    /// with the connection shut down and nothing logged, so an identification-first join simply
-    /// never happens and the join wait times out. Vanilla routes the same 33 into
-    /// <c>HandleQueryClientPacket</c>, which sets <c>ConnectedClient.LoginToken</c> and answers
-    /// with a <c>Packet_Server</c> id 77 (<c>LoginTokenAnswer</c>) over the socket. That answer
-    /// lands in the dummy network's client receive buffer alongside every other server-to-client
-    /// packet, where <see cref="ClientObservations"/> dequeues it and drops it: id 77 is not one
-    /// of the kinds that class decodes. The identification that follows is
+    /// <remarks>Mimics the real client handshake (token query first). On vanilla 1.23,
+    /// <c>ServerMain.ProcessNetMessage</c> creates the <c>ConnectedClient</c> on the first
+    /// <c>NetworkMessageType.Data</c> message of a connection only when that packet's id is 33
+    /// (<c>LoginTokenQuery</c>). An id 15 (<c>ServerQuery</c>) is answered and the connection is
+    /// shut down, and any other first packet is dropped silently while the connection stays open,
+    /// so an identification-first join never registers and the join wait times out. Stratum's own
+    /// gate requires the same order, and vanilla 1.21 and 1.22 create the client on Connect. Vanilla routes
+    /// the 33 into <c>HandleQueryClientPacket</c>, which sets <c>ConnectedClient.LoginToken</c>
+    /// and answers with a <c>Packet_Server</c> id 77 (<c>LoginTokenAnswer</c>) over the socket.
+    /// That answer lands in the dummy network's client receive buffer alongside every other
+    /// server-to-client packet, where <see cref="ClientObservations"/> dequeues it and drops it:
+    /// id 77 is not one of the kinds that class decodes. The identification that follows is
     /// handled exactly as before, because the singleplayer auth skip does not read the token.
     /// The token does get Atlas's client into <c>ServerUdpNetwork.connectingClients</c>, which is
     /// what the real singleplayer client does too (<c>ClientMain.Connect</c> sends the same

@@ -22,7 +22,11 @@ public sealed record WorldOptions
     /// <summary>The default world type; see <see cref="DefaultSeed"/> for why it lives here.</summary>
     internal const string DefaultWorldType = "superflat";
 
-    /// <summary>World seed; identical seeds produce identical worlds.</summary>
+    /// <summary>The world generation seed; identical seeds produce identical terrain.</summary>
+    /// <remarks>On Vintage Story 1.23 and later <c>World.Seed</c> is not this value: it is random
+    /// per world and feeds the calendar, the weather and client randomness, as on a real server.
+    /// The configured seed is the world generation seed (<c>SeedWorldgen</c> there). Before 1.23
+    /// both are the same number.</remarks>
     public string Seed { get; init; } = DefaultSeed.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Play style for the world.</summary>

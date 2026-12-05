@@ -42,6 +42,7 @@ internal static class ConsoleCommands
     /// with the admin role and every privilege, the exact caller the engine builds for its own
     /// server-console commands.</summary>
     /// <returns>The console caller.</returns>
+#pragma warning disable CS0618 // the public constructor is obsolete on 1.23 only; the From* factories do not exist on 1.22.
     public static Caller Console() => new()
     {
         Type = EnumCallerType.Console,
@@ -49,6 +50,7 @@ internal static class ConsoleCommands
         CallerPrivileges = ["*"],
         FromChatGroupId = GlobalConstants.ConsoleGroup,
     };
+#pragma warning restore CS0618
 
     /// <summary>Builds the caller <see cref="ITestPlayer.ExecuteCommand"/> runs as: the joined
     /// player itself, with no role or privilege override, so <c>RequiresPrivilege</c> and
@@ -75,11 +77,13 @@ internal static class ConsoleCommands
     /// same channel a real chat message would.</returns>
     public static Caller Player(IServerPlayer player)
     {
+#pragma warning disable CS0618 // see Console
         Caller caller = new()
         {
             Player = player,
             FromChatGroupId = GlobalConstants.GeneralChatGroup,
         };
+#pragma warning restore CS0618
 
         // The Player setter above already set Pos from Entity.Pos, which is stale pre-1.22 (see
         // the remarks above); overwrite it with the same sided read TestPlayer.Position uses.

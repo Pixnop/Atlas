@@ -90,6 +90,35 @@ public class ClientObservationTests
     }
 
     [Fact]
+    public async Task Particles_Should_DecodeVanillaCubeParticles_When_ASimulatedPlayerReceivesThem()
+    {
+        await using ServerHost host = TestHosts.New();
+        await host.StartAsync();
+        await host.RunScenarioAsync(async world =>
+        {
+            ITestPlayer player = await world.JoinPlayer(PlayerName);
+            BlockPos at = player.Position.Offset(0, 1, 0);
+            var pos = new Vec3d(at.X + 0.5, at.Y + 0.25, at.Z + 0.5);
+
+            await world.Until(
+                () =>
+                {
+                    world.Api.World.SpawnCubeParticles(at, pos, 0f, 7, 0.75f);
+                    return player.Client.Particles().Count > 0;
+                },
+                timeoutTicks: 600);
+
+            // The cube providers write their state and read it back in the engine's own
+            // overload for the version: a decode that read nothing would leave every field at its
+            // default (the position at the origin, a quantity of 0).
+            BlockCubeParticles cube = Assert.IsType<BlockCubeParticles>(player.Client.Particles()[0].Provider);
+            Assert.Equal(7f, cube.Quantity);
+            Assert.Equal(0.75f, cube.Size);
+            Assert.Equal(pos, cube.particlePos);
+        });
+    }
+
+    [Fact]
     public async Task Packets_Should_DecodeModChannelMessages_When_TheModSendsThemOnJoinAndOnCommand()
     {
         await using ServerHost host = TestHosts.New(FixtureModDll);

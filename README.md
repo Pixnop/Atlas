@@ -390,6 +390,7 @@ version's own dlls and runs the full E2E suite on a real embedded server:
 
 | Version | Status | Notes |
 |---------|--------|-------|
+| 1.23.0-pre.2 | Pre-release, tracked | Tracked, not supported until 1.23.0: all but one engine test, the staging scenarios and the samples pass on the 1.22 build (the exception is the boat dismount, see below), swept weekly as an advisory leg; the solution also compiles against it |
 | 1.22.7 | Compatible | All E2E scenarios green, tested on every push (latest stable) |
 | 1.22.4-1.22.6 | Compatible | Build verified (the 1.22.4 nullable-inventory annotation is handled); swept weekly, not tested per push |
 | 1.22.3 | Compatible | All E2E scenarios green; swept weekly, not tested per push |
@@ -406,7 +407,7 @@ Each row is the latest patch of its minor available on the stable CDN; 1.18.0 th
 entirely. The supported floor is Vintage Story 1.21.0, with 1.20.x compatible best-effort
 (same measured surface, one weekly sweep lane instead of a per-push one). Two versions run
 on every push, the floor 1.21.7 and the latest stable 1.22.7, each splitting the engine E2E
-suite into three whole-class shards in [ci.yml](.github/workflows/ci.yml); every other row,
+suite into four whole-class shards in [ci.yml](.github/workflows/ci.yml); every other row,
 1.22.0 through 1.22.6 included, is covered by the weekly sweep, which fails its run when a
 version at or above the floor comes back as anything other than compatible. The pre-1.22
 rows reflect the live verification of 2026-07-13 (full engine E2E suite plus samples on
@@ -414,6 +415,34 @@ rows reflect the live verification of 2026-07-13 (full engine E2E suite plus sam
 [docs/specs/2026-07-12-pre-122-compat.md](docs/specs/2026-07-12-pre-122-compat.md)); the
 sweep re-runs weekly and can be triggered manually with `gh workflow run compat.yml` or
 from the Actions tab.
+
+### Vintage Story 1.23
+
+Vintage Story 1.23 pre-releases are tracked, not supported until 1.23.0: the supported range
+stays 1.21.0 to 1.22.7. The weekly sweep runs the engine suite and the samples on the pinned
+pre-release from the one build made against the release API, and builds the solution against
+it, as advisory legs that never fail the sweep; pull requests also build against it in a job
+that is not required. Atlas needs no separate build for it. Five changes in 1.23 reach the
+scenarios themselves:
+
+- The seed splits. `WorldOptions.Seed` is the world generation seed, and the scenarios see it
+  as `SeedWorldgen` on 1.23 (and `WorldManager.Seed` before). On 1.23 `World.Seed`, which the
+  calendar, the weather and client randomness use, is random per world, as on a real 1.23
+  server. A mod that seeds its own generation from `WorldManager.Seed` gets a different value
+  per world there and has to read `SeedWorldgen` to stay deterministic.
+- A mod whose declared side does not include the server is disabled by the 1.23 loader.
+  Staging such a mod with `[AtlasMod]` would leave it absent, so the boot fails with an
+  `AtlasSetupException` naming it. The check runs on every game version and fires when a staged
+  mod whose side excludes the server is absent from the mod list, which in practice means 1.23
+  and later; on 1.21 and 1.22 such a mod still loads and the boot succeeds. The side is read
+  from `modinfo.json`, or from the `ModInfo` attribute of a dll.
+- The player data files (`playerdata`, `playergroups`, `playersbanned`, `playerswhitelisted`)
+  are read as strict JSON on 1.23 and looked up by player UID only. A file that does not parse
+  stops the server, so data files seeded through `[AtlasDataFiles]` must be valid JSON.
+- Entries in a mod folder whose name starts with a dot are ignored by the loader.
+- The 1.23 boat seat exits 0.9 blocks forward of the seat and refuses
+  to unmount when it finds no exit position, so `Dismount()` can return false and a player
+  lands farther from the boat than before.
 
 ### Multi-install runs: no rebuild needed
 

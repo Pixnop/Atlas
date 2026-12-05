@@ -16,7 +16,8 @@ mod.
 
 - .NET 10: the test project targets `net10.0`, even if your mod itself targets an older TFM
   (`net8.0` for Vintage Story 1.21).
-- A Vintage Story install at 1.21.0 or newer (1.20.x works best-effort).
+- A Vintage Story install at 1.21.0 or newer (1.20.x works best-effort). 1.23 pre-releases are tracked but not
+  supported until 1.23.0: the supported range is 1.21.0 to 1.22.7.
 - `VINTAGE_STORY` pointing at the Vintage Story install directory (the one holding
   `VintagestoryLib.dll` next to `VintagestoryAPI.dll`).
 

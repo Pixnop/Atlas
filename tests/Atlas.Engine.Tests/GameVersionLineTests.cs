@@ -131,10 +131,10 @@ public class GameVersionLineTests
             Assert.Equal(1, result.ExitCode);
             Assert.Contains("AtlasSetupException", result.StdOut, StringComparison.Ordinal);
             Assert.Contains("compiled against game 0.0.1-stale", result.StdOut, StringComparison.Ordinal);
-            Assert.Contains($"which is game {GameVersion.ShortGameVersion}", result.StdOut, StringComparison.Ordinal);
+            Assert.Contains($"which is game {EngineCompat.ShortGameVersion}", result.StdOut, StringComparison.Ordinal);
             Assert.Contains(Install, result.StdOut, StringComparison.Ordinal);
             Assert.Contains(
-                $"[Atlas] game {GameVersion.ShortGameVersion} from '{Install}' (scenarios compiled against 0.0.1-stale)",
+                $"[Atlas] game {EngineCompat.ShortGameVersion} from '{Install}' (scenarios compiled against 0.0.1-stale)",
                 result.StdErr,
                 StringComparison.Ordinal);
             Assert.False(Directory.Exists(Path.Combine(temp.FullName, "atlas")), "a refused boot left a scratch directory");
@@ -145,9 +145,10 @@ public class GameVersionLineTests
         }
     }
 
-    // The GuineaPig assembly is built in the same build, against the same install, as this one.
+    // The GuineaPig assembly is built in the same build, against the same API, as this one; the
+    // install it runs on may be another game.
     private static string ExpectedLine()
-        => $"[Atlas] game {GameVersion.ShortGameVersion} from '{Install}' " +
+        => $"[Atlas] game {EngineCompat.ShortGameVersion} from '{Install}' " +
             $"(scenarios compiled against {GameVersion.ShortGameVersion})";
 
     private static ServerHost NewHost(CompiledGameVersion? compiled)

@@ -1,11 +1,13 @@
-using Vintagestory.Client;
+using Vintagestory.Common;
 using Vintagestory.Server;
 using Vintagestory.Server.Network;
 
 namespace Atlas.Internal.Player;
 
 /// <summary>The dummy network endpoints backing one headless test player.</summary>
-/// <param name="TcpClient">The dummy client-side TCP connection: used to send further packets.</param>
+/// <param name="TcpNetwork">The dummy network behind this player's TCP connection: the client side
+/// sends further packets into it and reads the server's packets out of it, through
+/// <c>EngineCompat.SendToServer</c> and <c>EngineCompat.TryReadFromServer</c>.</param>
 /// <param name="TcpServer">The dummy server-side TCP socket installed in the server's
 /// <c>MainSockets</c>, so a slot release can verify the slot still holds this player's socket
 /// before nulling it (the slot may have been reclaimed by a later join).</param>
@@ -15,7 +17,7 @@ namespace Atlas.Internal.Player;
 /// <param name="TcpSlot">The index this player's TCP socket occupies in the server's
 /// <c>MainSockets</c> array, so a failed join can release exactly that slot.</param>
 internal readonly record struct DummyPlayerConnection(
-    DummyTcpNetClient TcpClient,
+    DummyNetwork TcpNetwork,
     DummyTcpNetServer TcpServer,
     DummyUdpNetServer UdpServer,
     int TcpSlot);

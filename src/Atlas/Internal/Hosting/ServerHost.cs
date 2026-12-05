@@ -32,6 +32,10 @@ internal sealed class ServerHost : IAsyncDisposable
     /// mirrors this bound in ticks.</summary>
     private static readonly TimeSpan AssetsBuildSettleTimeout = TimeSpan.FromSeconds(60);
 
+    /// <summary>Pause after the build reports settled, so its trailing log call finishes (see
+    /// <see cref="WaitForAssetsBuildToSettle"/>).</summary>
+    private static readonly TimeSpan AssetsBuildTrailingLogGrace = TimeSpan.FromMilliseconds(100);
+
     private readonly WorldOptions _options;
     private readonly IReadOnlyList<string> _modPaths;
     private readonly string _modBaseDir;
@@ -881,7 +885,11 @@ internal sealed class ServerHost : IAsyncDisposable
     /// the reflective probe (the post-join guard in <see cref="WorldSession"/> waits on the same
     /// signal from the other end of the host lifecycle). In the rare early-crash case where the
     /// boot died before <c>Launch()</c> queued the build, the signal never fires and the bounded
-    /// timeout is the way out. On timeout this logs one stderr line and proceeds: a wedged build
+    /// timeout is the way out. The signal can turn true one statement before the build ends: on
+    /// 1.23 the build assigns the packet under its lock and only then logs "Finished building
+    /// server assets packet" through the static <c>ServerMain.Logger</c>, so a short fixed grace
+    /// follows a settled wait to let that last log call finish before Dispose nulls the logger.
+    /// On timeout this logs one stderr line and proceeds: a wedged build
     /// must not deadlock teardown, and the process crash it risks is no worse than proceeding
     /// used to be.</para></remarks>
     private static void WaitForAssetsBuildToSettle(ServerMain server)
@@ -895,7 +903,11 @@ internal sealed class ServerHost : IAsyncDisposable
                 return;
             }
 
-            if (!AssetsBuildSettle.Wait(probe.IsBuilt, AssetsBuildSettleTimeout, TimeSpan.FromMilliseconds(50)))
+            if (AssetsBuildSettle.Wait(probe.IsBuilt, AssetsBuildSettleTimeout, TimeSpan.FromMilliseconds(50)))
+            {
+                Thread.Sleep(AssetsBuildTrailingLogGrace);
+            }
+            else
             {
                 Console.Error.WriteLine(
                     "[Atlas] the boot's background server-assets build did not settle within " +
