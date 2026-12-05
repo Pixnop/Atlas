@@ -105,6 +105,14 @@ public class EngineContractTests
         Type dummyNetworkType = engine.Type("Vintagestory.Common.DummyNetwork");
         AssertField(engine.Type("Vintagestory.Server.DummyTcpNetServer"), "network", dummyNetworkType, version);
         AssertField(dummyNetworkType, "ServerReceiveBuffer", typeof(Queue<object>), version);
+        AssertField(dummyNetworkType, "ServerReceiveBufferLock", engine.Type("Vintagestory.Client.NoObf.MonitorObject"), version);
+
+        // The packet Atlas builds and reads on those queues, in place of the client's send and read
+        // calls, which 1.23 renamed (SendUncompressed, TryReadMessage) and turned into a struct.
+        Type networkPacketType = engine.Type("Vintagestory.Common.DummyNetworkPacket");
+        AssertPublicField(networkPacketType, "Data", typeof(byte[]), version);
+        AssertPublicField(networkPacketType, "Length", typeof(int), version);
+        Assert.NotNull(networkPacketType.GetConstructor(Type.EmptyTypes));
 
         // The shared UDP queue Atlas empties on every pass (SharedUdpDrain), under the engine's own
         // lock for it: the server that owns the network, the queue, and the lock's type.
@@ -112,13 +120,20 @@ public class EngineContractTests
         AssertField(dummyNetworkType, "ClientReceiveBuffer", typeof(Queue<object>), version);
         AssertField(dummyNetworkType, "ClientReceiveBufferLock", engine.Type("Vintagestory.Client.NoObf.MonitorObject"), version);
         AssertPacketIdOnTheWire(engine, version);
+        AssertWorldShapes(engine, version);
+        AssertParticleBinding(engine, version);
 
         // The two signals the host degrades on rather than failing: the assets-build box and the
         // entity-simulation tick stamp. Their live shells resolve the owning member first, so the
         // row pins that member too.
         FieldInfo? assetsBoxField = AssetsBuildSignal.ResolveServerBoxField(serverType);
         Assert.True(assetsBoxField != null, "'ServerMain.serverAssetsPacket' is gone from this engine.");
-        Assert.NotNull(AssetsBuildSignal.ResolveBoxFields(assetsBoxField.FieldType));
+
+        // Resolved on the field's declared type: a byte[] since 1.23 (null until the build ends),
+        // a box with a packet reference and a length before.
+        Assert.True(
+            assetsBoxField.FieldType == typeof(byte[]) || AssetsBuildSignal.ResolveBoxFields(assetsBoxField.FieldType) != null,
+            $"'ServerMain.serverAssetsPacket' is a {assetsBoxField.FieldType} on {version}, neither a byte[] nor a box with a packet and a Length.");
         Assert.True(
             SimulationTickSignal.ResolveSystemsField(serverType) != null, "'ServerMain.Systems' is gone from this engine.");
         Assert.NotNull(SimulationTickSignal.ResolveStampField(
@@ -314,6 +329,76 @@ public class EngineContractTests
             $"Packet_Server.Id 1, the default, is no longer left out of the serialized packet on {version}.");
     }
 
+    /// <summary>Pins the touchpoints <c>EngineCompat.World</c> resolves lazily: the worldgen seed
+    /// property, the two schematic placement shapes (exactly one must exist), and the
+    /// <c>EntityPos.FromBytes(BinaryReader)</c> overload the position restore binds.</summary>
+    /// <param name="engine">The install's load context.</param>
+    /// <param name="version">The install's short game version, for the failure messages.</param>
+    private static void AssertWorldShapes(EngineInstallContext engine, string version)
+    {
+        // SeedWorldgen from 1.23, Seed before: the configured world generation seed either way.
+        Type manager = engine.Type("Vintagestory.API.Server.IWorldManagerAPI");
+        PropertyInfo? seed = manager.GetProperty("SeedWorldgen") ?? manager.GetProperty("Seed");
+        Assert.True(seed != null && seed.PropertyType == typeof(int), $"IWorldManagerAPI has no int seed property on {version}.");
+
+        Type schematic = engine.Type("Vintagestory.API.Common.BlockSchematic");
+        Type accessor = engine.Type("Vintagestory.API.Common.IBlockAccessor");
+        Type pos = engine.Type("Vintagestory.API.MathTools.BlockPos");
+        MethodInfo? single = schematic.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .FirstOrDefault(m => m.Name == "Place" && m.GetParameters() is [{ ParameterType.FullName: "Vintagestory.Datastructures.SchematicPlacementData" }]);
+        if (single != null)
+        {
+            Type data = single.GetParameters()[0].ParameterType;
+            Assert.True(
+                schematic.GetMethod("Place", PlaceFiveArgShape(engine, accessor, pos)) == null,
+                $"BlockSchematic has both placement shapes on {version}; exactly one must exist.");
+            Assert.NotNull(data.GetConstructor([accessor, engine.Type("Vintagestory.API.Server.IServerWorldAccessor")]));
+            foreach (string member in new[] { "StartPos", "ReplaceMode" })
+            {
+                Assert.True(
+                    data.GetField(member) != null || data.GetProperty(member)?.SetMethod != null,
+                    $"SchematicPlacementData.{member} is not settable on {version}.");
+            }
+        }
+        else
+        {
+            Assert.True(schematic.GetMethod("Place", PlaceFiveArgShape(engine, accessor, pos)) != null, $"BlockSchematic.Place has neither known shape on {version}.");
+            Assert.True(schematic.GetMethod("PlaceDecors", [accessor, pos]) != null, $"BlockSchematic.PlaceDecors(IBlockAccessor, BlockPos) is gone from {version}.");
+        }
+
+        Type entityPos = engine.Type("Vintagestory.API.Common.Entities.EntityPos");
+        Assert.True(entityPos.GetMethod("FromBytes", [typeof(BinaryReader)]) != null, $"EntityPos.FromBytes(BinaryReader) is gone from {version}.");
+    }
+
+    private static Type[] PlaceFiveArgShape(EngineInstallContext engine, Type accessor, Type pos) =>
+    [
+        accessor, engine.Type("Vintagestory.API.Common.IWorldAccessor"), pos,
+        engine.Type("Vintagestory.API.Common.EnumReplaceMode"), typeof(bool),
+    ];
+
+    /// <summary>Pins the particle decoding Atlas binds: the <c>BinarySpanReader</c> overload with
+    /// its span constructor when the interface has one, the <c>BinaryReader</c> overload
+    /// otherwise (the bind itself fails boot when neither exists).</summary>
+    /// <param name="engine">The install's load context.</param>
+    /// <param name="version">The install's short game version, for the failure messages.</param>
+    private static void AssertParticleBinding(EngineInstallContext engine, string version)
+    {
+        Type provider = engine.Type("Vintagestory.API.Common.IParticlePropertiesProvider");
+        Type world = engine.Type("Vintagestory.API.Common.IWorldAccessor");
+        Type? reader = engine.EngineAssemblies.Select(a => a.GetType("Vintagestory.API.Datastructures.BinarySpanReader")).FirstOrDefault(t => t != null);
+        if (reader != null && provider.GetMethod("FromBytes", [reader.MakeByRefType(), world]) != null)
+        {
+            Assert.True(reader.GetConstructor([typeof(ReadOnlySpan<byte>)]) != null, $"BinarySpanReader(ReadOnlySpan<byte>) is gone from {version}.");
+            Assert.True(typeof(ReadOnlySpan<byte>).GetMethod("op_Implicit", [typeof(byte[])]) != null, "No byte[] to span conversion on this runtime.");
+        }
+        else
+        {
+            Assert.True(
+                provider.GetMethod("FromBytes", [typeof(BinaryReader), world]) != null,
+                $"IParticlePropertiesProvider has neither FromBytes overload on {version}.");
+        }
+    }
+
     private static void AssertPublicField(Type declaring, string name, Type fieldType, string version)
     {
         FieldInfo? field = declaring.GetField(name, BindingFlags.Public | BindingFlags.Instance);
@@ -350,6 +435,9 @@ public class EngineContractTests
                 LoadFromAssemblyPath(Path.Combine(install, "VintagestoryLib.dll")),
             ];
         }
+
+        /// <summary>The install's two engine assemblies.</summary>
+        public IReadOnlyList<Assembly> EngineAssemblies => _engine;
 
         /// <summary>Resolves one engine type by full name from this install.</summary>
         /// <param name="fullName">The type's namespace-qualified name.</param>

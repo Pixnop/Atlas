@@ -404,7 +404,7 @@ public class JoinOptionsTests : AtlasScenarioBase
         // also owns has no slots to walk.
         IPlayerInventoryManager manager = player.Player.InventoryManager;
         int count = 0;
-        foreach (IInventory inventory in new[] { manager.GetHotbarInventory(), manager.GetOwnInventory(GlobalConstants.backpackInvClassName) })
+        foreach (IInventory inventory in new[] { manager.GetHotbarInventory()!, manager.GetOwnInventory(GlobalConstants.backpackInvClassName)! })
         {
             foreach (ItemSlot slot in inventory)
             {

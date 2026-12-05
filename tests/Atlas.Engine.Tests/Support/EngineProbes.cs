@@ -55,7 +55,7 @@ internal static class EngineProbes
             .GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(player)!;
         var leave = new Packet_Client { Id = 14, Leave = new Packet_ClientLeave { Reason = 0 } };
-        connection.TcpClient.Send(Packet_ClientSerializer.SerializeToBytes(leave));
+        EngineCompat.SendToServer(connection.TcpNetwork, Packet_ClientSerializer.SerializeToBytes(leave));
     }
 
     /// <summary>Counts the packets waiting in the shared dummy UDP connection's client receive
@@ -87,8 +87,9 @@ internal static class EngineProbes
         [
             .. ((System.Collections.IEnumerable)parked).Cast<object>().Select(entry =>
             {
-                var message = (NetIncomingMessage)entry.GetType().GetProperty("Message")!.GetValue(entry)!;
-                return Packet_ServerSerializer.DeserializeBuffer(message.message, message.messageLength, new Packet_Server());
+                var data = (byte[])entry.GetType().GetProperty("Data")!.GetValue(entry)!;
+                var length = (int)entry.GetType().GetProperty("Length")!.GetValue(entry)!;
+                return Packet_ServerSerializer.DeserializeBuffer(data, length, new Packet_Server());
             }),
         ];
     }
@@ -103,7 +104,7 @@ internal static class EngineProbes
     {
         object parked = NonPublicField(typeof(ClientObservations), "_parked").GetValue(player.Client)!;
         return ((System.Collections.IEnumerable)parked).Cast<object>().Sum(
-            entry => (long)((NetIncomingMessage)entry.GetType().GetProperty("Message")!.GetValue(entry)!).messageLength);
+            entry => (long)(int)entry.GetType().GetProperty("Length")!.GetValue(entry)!);
     }
 
     /// <summary>Hides an entity from one client the way a fork that filters what a client may see
@@ -160,7 +161,7 @@ internal static class EngineProbes
     {
         var chunkThread = (ChunkServerThread)Atlas.Internal.Bootstrap.EngineCompat.ChunkThreadField.GetValue((ServerMain)api.World)!;
         var database = (GameDatabase)Atlas.Internal.Bootstrap.EngineCompat.GameDatabaseField.GetValue(chunkThread)!;
-        return database.GetSaveGame().ModData.GetValueOrDefault(key);
+        return database.GetSaveGame()!.ModData.GetValueOrDefault(key);
     }
 
     /// <summary>Creates the engine's role record for a player before it ever joins, on the given

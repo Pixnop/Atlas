@@ -15,7 +15,7 @@ using Vintagestory.Server.Network;
 namespace Atlas.Internal.Bootstrap;
 
 /// <summary>Single owner of every engine touchpoint whose shape varies across the supported game
-/// versions (1.20.x through 1.22.x): the server exit lifecycle, the <c>GameVersion</c>
+/// versions (1.20.x through 1.23.x): the server exit lifecycle, the <c>GameVersion</c>
 /// constants (which must be read from the loaded assembly's metadata, never compiled in), the
 /// <c>EnumClientState.Playing</c> value (enum members are compile-time constants too, and its
 /// position shifted in 1.22), and the <c>Entity.Pos</c>/<c>ServerPos</c> accessors (fields
@@ -36,7 +36,7 @@ namespace Atlas.Internal.Bootstrap;
 /// fast with the game version and the missing symbol named, never mid-scenario. Source rule that
 /// keeps the single binary working: outside this class, Atlas source never mentions an engine
 /// type or member that does not exist on every supported version.</para></remarks>
-internal static class EngineCompat
+internal static partial class EngineCompat
 {
     /// <summary>What every rollback handle costs when it is missing. Rollback degrades to a full
     /// host recycle rather than failing the boot, which is why these three are resolved on first
@@ -116,7 +116,7 @@ internal static class EngineCompat
             "ServerReceiveBuffer",
             typeof(Queue<object>),
             ShortGameVersion,
-            "Atlas cannot tell when a test player's Say packet has reached the server's inbound queue."));
+            "Atlas cannot send packets from a test player to the server, so no player can join, and it cannot tell when a Say packet has reached the inbound queue."));
 
     private static readonly Lazy<FieldInfo> LazyUdpNetworkField = new(() =>
         ResolveNonPublicInstanceField(
@@ -132,7 +132,7 @@ internal static class EngineCompat
             "ClientReceiveBuffer",
             typeof(Queue<object>),
             ShortGameVersion,
-            UdpDrainConsequence));
+            "Atlas cannot read what the server sends to a test player, so no player can be observed and the UDP drain cannot run."));
 
     private static readonly Lazy<FieldInfo> LazyClientReceiveBufferLockField = new(() =>
         ResolveNonPublicInstanceField(
@@ -319,6 +319,8 @@ internal static class EngineCompat
         _ = LazyUdpNetworkField.Value;
         _ = LazyClientReceiveBufferField.Value;
         _ = LazyClientReceiveBufferLockField.Value;
+        _ = LazyServerReceiveBufferLockField.Value;
+        _ = LazyParticleFromBytes.Value;
     }
 
     /// <summary>Installs a fresh exit-state holder into the loaded engine's exit field

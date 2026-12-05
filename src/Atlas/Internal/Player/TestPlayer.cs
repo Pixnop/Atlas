@@ -42,7 +42,7 @@ internal sealed class TestPlayer : ITestPlayer
         _client = client;
         _ticks = ticks;
         _connection = connection;
-        Observations = new ClientObservations(api, connection.TcpClient.ReadMessage, () => ticks.TickCount, client.Player.PlayerUID);
+        Observations = new ClientObservations(api, (out byte[] data, out int length) => EngineCompat.TryReadFromServer(connection.TcpNetwork, out data, out length), () => ticks.TickCount, client.Player.PlayerUID);
         ChunkSends = new ChunkSendRecord(server, client);
     }
 
@@ -83,12 +83,12 @@ internal sealed class TestPlayer : ITestPlayer
 
         IPlayerInventoryManager inventory = Player.InventoryManager;
         int slotNumber = inventory.ActiveHotbarSlotNumber;
-        IInventory hotbar = inventory.GetHotbarInventory();
-        ItemSlot slot = hotbar[slotNumber]
+        IInventory? hotbar = inventory.GetHotbarInventory();
+        ItemSlot slot = hotbar?[slotNumber]
             ?? throw new InvalidOperationException(
                 $"Hotbar slot {slotNumber} does not exist on '{Player.PlayerName}': the engine " +
-                "returned no slot for the active hotbar index (1.22.4+ annotates the inventory " +
-                "indexer as nullable).");
+                "returned no hotbar or no slot for the active hotbar index (1.22.4+ annotates the " +
+                "inventory indexer as nullable, 1.23 the hotbar too).");
         slot.Itemstack = stack;
         slot.MarkDirty();
 
