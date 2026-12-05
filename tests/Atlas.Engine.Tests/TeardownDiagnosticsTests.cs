@@ -1,4 +1,5 @@
 using System.Reflection;
+using Vintagestory.Server;
 
 namespace Atlas.Engine.Tests;
 
@@ -43,35 +44,26 @@ public class TeardownDiagnosticsTests
             await using ServerHost host = TestHosts.New();
             await host.StartAsync();
 
-            // Induce the issue #8 shutdown NRE at the first engine dereference inside
-            // ServerMain.Dispose(): `serverAssetsPacket.Dispose();` is its unguarded first
-            // statement (identical in 1.22.0-1.22.3). Nulling the field is safe because its only
-            // readers are that line, the client-join path (no client ever joins here) and the
-            // boot's background packet build - which the wait below first waits out, since the
-            // real trigger (nulling the static ServerMain.Logger, what an overlapping lifecycle's
-            // Dispose does) turns any engine background hiccup into an unhandled process crash.
+            // Induce the issue #8 shutdown NRE the same way on every engine: null the static
+            // ServerMain.Logger (what an overlapping lifecycle's Dispose does), so the engine's own
+            // teardown dereferences it (ServerSystemMonitor.Dispose reads server.api.Logger, the
+            // same code on 1.21 to 1.23). Nulling a field of the server instead is version
+            // specific: serverAssetsPacket.Dispose() was the first statement of ServerMain.Dispose()
+            // before 1.23 and is guarded there. The logger is also read by the boot's background
+            // packet build, so the wait below first lets that build settle; nulled earlier, the
+            // build would turn into an unhandled process crash instead of the shutdown NRE under test.
             await host.RunOnGameThreadAsync(async (api, ticks) =>
             {
-                object server = api.World;
-                FieldInfo assetsField = server.GetType().GetField(
-                    "serverAssetsPacket", BindingFlags.NonPublic | BindingFlags.Instance)!;
-                object box = assetsField.GetValue(server)!;
+                // The build's completion signal, read through the same probe the host's own
+                // waits use, so this test cannot drift away from what Atlas actually polls. A
+                // timeout here (ScenarioTimeoutException) means the packet was still being built.
+                // The budget matches WorldSession.AssetsBuildSettleTimeoutTicks.
+                ServerAssetsBuildProbe probe = ServerAssetsBuildProbe.TryCreate((ServerMain)api.World)!;
+                Assert.NotNull(probe);
+                await ticks.WaitUntilAsync(probe.IsBuilt, timeoutTicks: 1800);
 
-                // The build's completion signal, read through the same pure core the host's own
-                // waits use, so this test cannot drift away from what Atlas actually polls.
-                (FieldInfo Packet, FieldInfo Length)? fields = AssetsBuildSignal.ResolveBoxFields(box.GetType());
-                Assert.NotNull(fields);
-
-                // A timeout here (ScenarioTimeoutException) means the packet was still being
-                // built: the test must not null the field then, or the background build turns
-                // into an unhandled process crash instead of the shutdown NRE under test. The
-                // budget matches WorldSession.AssetsBuildSettleTimeoutTicks.
-                await ticks.WaitUntilAsync(
-                    () => AssetsBuildSignal.IsBuilt(
-                        fields.Value.Packet.GetValue(box) != null, (int)fields.Value.Length.GetValue(box)!),
-                    timeoutTicks: 1800);
-
-                assetsField.SetValue(server, null);
+                FieldInfo logger = typeof(ServerMain).GetField("Logger", BindingFlags.Public | BindingFlags.Static)!;
+                logger.SetValue(null, null);
             });
         });
 
