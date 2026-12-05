@@ -6,6 +6,7 @@ namespace Atlas.Engine.Tests;
 /// <summary>Round-trips an <see cref="EntityPos"/> through the engine's serializer and
 /// <c>EngineCompat.ReadEntityPos</c>, without a booted world: on 1.23 the reader bridge throws
 /// when its stream's buffer is not publicly visible.</summary>
+[Trait("Category", "E2E")]
 public class EntityPosReadTests
 {
     [Fact]

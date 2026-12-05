@@ -16,8 +16,9 @@ inputs:
     default: vs
   cache-key-suffix:
     description: >
-      Appended to the cache key vs-server-linux-x64-<version>. Only the cross-install lane sets
-      it, to keep its two installs on their own cache entries.
+      Appended to the cache key vs-server-linux-x64-<version>. Callers that install two versions
+      of the same channel in one job, or that share a runner with another lane, set it to keep
+      their entries apart.
     required: false
     default: ""
   export-env:
