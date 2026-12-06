@@ -613,8 +613,10 @@ What follows from the map, and is documented where a consumer reads it (the XML 
 - An absence assertion needs a generous wait (60 passes has covered every measurement, as a
   margin and not as a bound), a positive control that arrives after the condition lifts, the union of the paths, and
   must not be made right after a rollback: a restore clears the stores, the server sends the
-  restored player its own player data and does not send the entities or the group listings again
-  (measured on 1.22.3, consistent on 1.21.7), so "never received" holds for the wrong reason.
+  restored player its own player data and does not send the group listings again (measured on
+  1.22.3, consistent on 1.21.7), nor, usually, the entities (an entity the restore kept was sent
+  again in 6 of 20 restores on 1.22.3, measured in 0.17), so "never received" holds for the
+  wrong reason.
 - Those times are measured at the default pacing (about 33 ms a pass); the 0.2 s cadence of path
   33 is a constant of `PhysicsManager`, the same on the versions checked.
 
