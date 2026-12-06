@@ -71,7 +71,7 @@ jobs:
       contents: read
     # A leg runs the whole engine suite unsharded. It took 18 to 20 minutes in September 2026
     # and 31 to 35 by December, after the suite grew from 132 to 216 tests, so the old bound of
-    # 35 cancelled most supported legs from October on and every sweep failed on them. 60
+    # 35 cancelled supported legs in every sweep from October on, and each sweep failed. 60
     # leaves room for more tests and a busy pool; a hung test is cut sooner by the engine
     # step's --blame-hang-timeout.
     timeout-minutes: 60
