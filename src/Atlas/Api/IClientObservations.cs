@@ -53,9 +53,11 @@ namespace Atlas.Api;
 /// state the same way. A scenario that wants a window calls <see cref="Clear"/> first. They are
 /// also cleared by a <c>RollbackWorld</c> restore, which does what <see cref="Clear"/> does (the
 /// world state rewound, stale observations would mislead). What the server sends after the
-/// restore is captured normally, and measured on 1.22.3 that is little: the restored player's own
-/// player data, and not the entities or the group listings, so a "never received" assertion made
-/// right after a restore passes for the wrong reason. A <c>FreshWorld</c> recycle joins new
+/// restore is captured normally, and measured on 1.22.3 that is usually little: the restored
+/// player's own player data, and not the entities or the group listings, so a "never received"
+/// assertion made right after a restore passes for the wrong reason. An entity of a column the
+/// restore reloads can still be sent again during the reload (seen in CI), so such an assertion
+/// also fails now and then. A <c>FreshWorld</c> recycle joins new
 /// players on a new host, so nothing carries over there either. A player that is gone (kicked or
 /// left) keeps what it received, readable and frozen: nothing changes its observations
 /// afterwards, a later restore included. A player the restore itself removes is cleared by it
@@ -196,8 +198,9 @@ public interface IClientObservations
     /// the other clients (5 to 6 measured), so a wait counted from the return of
     /// <c>JoinPlayer</c> overcounts the passes since the arrival by that much.</description></item>
     /// <item><description>After a <c>RollbackWorld</c> restore the stores are empty and the
-    /// server does not send the entities again, so "never received" checked right after a
-    /// restore holds for the wrong reason.</description></item>
+    /// server usually does not send the entities again, so "never received" checked right after a
+    /// restore holds for the wrong reason. An entity of a column the restore reloads can still be
+    /// sent again during the reload, so the check also fails now and then.</description></item>
     /// <item><description>A fork can send other paths than the vanilla ones above. One that batches
     /// the entities entering a client's range (Stratum's) sends them through packet 40, never
     /// through 33. What such a fork shows, measured on 1.22.7 with three players: packet 33 never

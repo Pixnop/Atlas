@@ -30,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- The `IClientObservations` docs no longer say that a `RollbackWorld` restore never sends the
+  entities again. It usually does not, but an entity of a column the restore reloads can be
+  sent again during the reload: an engine test caught it in two CI runs out of about 170. The
+  advice stands: a "never received" assertion right after a restore proves nothing, whether it
+  passes or, now and then, fails.
+
 ## [0.17.0-rc.2] - 2026-12-05
 
 The second release candidate of 0.17.0, from the Chart, Manifold, Nimbus and Pulse suites' reports

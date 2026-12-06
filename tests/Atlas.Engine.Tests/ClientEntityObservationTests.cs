@@ -180,11 +180,6 @@ public class ClientEntityObservationTests
         await host.RunScenarioAsync(async world =>
         {
             player = await world.JoinPlayer("RollObserver");
-
-            // Next to the chicken: a join lands up to about 45 blocks from spawn, and a chicken
-            // wandering across the edge of the player's tracking range is sent again on its way
-            // back in, an arrival the restore did not cause (seen once on 1.22.7 in CI).
-            await player.TeleportTo(world.Spawn.Offset(0, 1, 0));
             before = world.SpawnEntity(Chicken, world.Spawn.Offset(4, 1, 4));
             await world.Until(() => player.Client.HasReceivedEntity(before.EntityId), Bound);
         });
@@ -210,12 +205,14 @@ public class ClientEntityObservationTests
             Assert.True(player.IsConnected, "the rollback dropped a player joined before the capture");
 
             // Everything read before the restore is gone, including an entity the server did send
-            // this player earlier and that is still in the world: the restore does not send it
-            // again, so "never received" holds afterwards for the wrong reason, which is what the
-            // docs warn about.
+            // this player earlier and that is still in the world. The restore usually does not
+            // send it again, so "never received" holds afterwards for the wrong reason, which is
+            // what the docs warn about. But the restore unloads and reloads every column, and a
+            // tracking pass that runs while the chicken's column reloads can send it again (seen
+            // twice in about 170 CI runs, as packet 33 around pass 30), so the arrivals are checked
+            // for coming after the restore, not for being absent.
             Assert.NotNull(world.Api.World.GetEntityById(before.EntityId));
-            Assert.Empty(player.Client.EntityArrivals());
-            Assert.False(player.Client.HasReceivedEntity(before.EntityId));
+            Assert.All(player.Client.EntityArrivals(), a => Assert.True(a.Sequence > lastSequenceBefore, $"{a} predates the restore"));
             Assert.Empty(player.Client.GroupListings());
             Assert.Empty(player.Client.GroupUpdates());
 
