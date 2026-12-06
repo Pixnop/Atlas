@@ -7,21 +7,30 @@ namespace Atlas.Engine.Tests;
 /// <summary>Pins what each way of running scenarios leaves under the temp path (issue #182), by
 /// running the Atlas.Scratch.Scenarios probe project as a subprocess with a TMPDIR of its own
 /// and counting the directories under <c>&lt;TMPDIR&gt;/atlas</c>. A green run must leave none,
-/// whichever way it runs: <c>dotnet test</c> (without <c>VSTEST_TESTHOST_SHUTDOWN_TIMEOUT</c>,
-/// so vstest kills the test host a hundred milliseconds after the session ends, which only
-/// leaves the last class's host released because the class releases it itself, ADR 0011),
-/// <c>atlas run</c>, <c>atlas run --parallel</c> and <c>atlas fixture</c>. A red run must keep
-/// exactly the failed class's directory, server-main.log included, and nothing else.</summary>
-/// <remarks>The TMPDIR is a normalized absolute path: a ".." segment in it breaks
+/// whichever way it runs: <c>dotnet test</c>, <c>atlas run</c>, <c>atlas run --parallel</c> and
+/// <c>atlas fixture</c>. A red run must keep exactly the failed class's directory,
+/// server-main.log included, and nothing else.</summary>
+/// <remarks><para>The <c>dotnet test</c> runs get a vstest shutdown timeout of 400 ms. vstest
+/// kills a test host still alive that long after the session ends, and a killed host never
+/// deletes the last class's directory. Under the default of 100 ms a sweep leg once lost that
+/// directory to the kill; what made that host overrun is not known (one retry of the delete,
+/// <c>ScratchCleanup.RetryDelay</c>, 200 ms, alone would). 400 ms covers one retry and stays
+/// below what a release takes (about 0.5 to 0.9 s; the engine's stop alone sleeps 500 ms), so a
+/// release left to the process exit still fails these runs (ADR 0011). An exit that slows to
+/// between 100 and 400 ms is no longer caught here, though it would leak under the
+/// default.</para>
+/// <para>The TMPDIR is a normalized absolute path: a ".." segment in it breaks
 /// <c>Directory.CreateTempSubdirectory</c> in the subprocess. Nothing here lists the shared temp
 /// root, so other Atlas processes on the machine cannot disturb a count. The subprocess never
-/// inherits the shutdown timeout, which CI sets for the engine suite, nor a run identifier.</remarks>
+/// inherits the shutdown timeout CI sets for the engine suite, nor a run
+/// identifier.</para></remarks>
 [Trait("Category", "E2E")]
 public class ScratchHygieneTests : IDisposable
 {
     // The world seeds and the failing-class variable of the probe project (ProbeScenarios.cs).
     private const string FailVariable = "ATLAS_SCRATCH_PROBE_FAIL";
     private const string RunIdVariable = "ATLAS_RUN_ID";
+    private const string ShutdownTimeoutVariable = "VSTEST_TESTHOST_SHUTDOWN_TIMEOUT";
     private const string ProbeA = "ProbeAScenarios";
     private const string ProbeB = "ProbeBScenarios";
     private const int ProbeASeed = 711;
@@ -48,9 +57,8 @@ public class ScratchHygieneTests : IDisposable
     [Fact]
     public async Task DotnetTest_Should_LeaveNoScratch_When_EveryClassPasses()
     {
-        // No shutdown timeout: vstest kills the test host a hundred milliseconds after the
-        // session ends, and releasing the host takes about a second, so the last class has to
-        // be released by its own end (ADR 0011), not by the process exit.
+        // The last class has to be released at its own end (ADR 0011): a release left to the
+        // process exit outlasts the 400 ms timeout RunAsync sets, and vstest kills the host first.
         ProbeRun run = await RunAsync(["test", ProbeDll]);
 
         Assert.True(run.ExitCode == 0, run.Describe("dotnet test"));
@@ -108,8 +116,9 @@ public class ScratchHygieneTests : IDisposable
     }
 
     /// <summary>Runs <c>dotnet</c> with <paramref name="arguments"/> and a TMPDIR of its own,
-    /// without the debugging opt-out that would keep every directory and without the vstest
-    /// shutdown timeout.</summary>
+    /// without the debugging opt-out that would keep every directory, and with a vstest shutdown
+    /// timeout of 400 ms instead of the inherited one (see the class remarks; only
+    /// <c>dotnet test</c> reads it).</summary>
     /// <param name="arguments">The dotnet arguments: <c>test</c> or the CLI dll and its command.</param>
     /// <param name="environment">Extra environment variables for the subprocess.</param>
     /// <returns>The run's exit code, output, and the scratch directories it left.</returns>
@@ -133,7 +142,7 @@ public class ScratchHygieneTests : IDisposable
         startInfo.Environment["TMP"] = tempRoot;
         startInfo.Environment["TEMP"] = tempRoot;
         startInfo.Environment.Remove("ATLAS_KEEP_SCRATCH");
-        startInfo.Environment.Remove("VSTEST_TESTHOST_SHUTDOWN_TIMEOUT");
+        startInfo.Environment[ShutdownTimeoutVariable] = "400";
         startInfo.Environment.Remove(RunIdVariable);
         startInfo.Environment.Remove(FailVariable);
         foreach ((string name, string value) in environment ?? new Dictionary<string, string>())

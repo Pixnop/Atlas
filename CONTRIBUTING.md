@@ -49,9 +49,10 @@ When an E2E class fails it keeps its scratch directory, and the server's own log
 too. That is also what to set to keep the directory of an engine test that builds its own
 `ServerHost`: such a host deletes its scratch at a clean dispose and has no failure to go by,
 so only a crash or an abandoned game thread keeps it otherwise. A scenario class releases its
-server when the class ends, so a green `dotnet test` run of a scenario project leaves nothing
-behind, with nothing to set (from 0.17.0; before that the variable
-`VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=30000` was the advice). The engine suite is the exception:
+server when the class ends, so a green `dotnet test` run of a scenario project normally leaves
+nothing behind (from 0.17.0; before that the variable `VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=30000`
+was the advice); the README covers the rare test host killed before its exit delete. The engine
+suite is the exception:
 its tests call the registry by hand and never end through that signal, so `ci.yml` still sets
 the variable, and a local engine run without it can leave the directory of the last class.
 Every scratch directory holds an `atlas-run.json` witness file (run id, process id, test
