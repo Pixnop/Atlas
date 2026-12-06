@@ -30,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- A green `dotnet test` run can, rarely, keep the last class's scratch directory: vstest kills a
+  test host still alive 100 ms after the session ends, and a host whose exit delete takes longer
+  loses it. Atlas's own CI saw it once. The README and the `AtlasClassLifetime` remarks say so,
+  and that `VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000` avoids it at no cost when the host exits
+  sooner.
+
 ## [0.17.0-rc.2] - 2026-12-05
 
 The second release candidate of 0.17.0, from the Chart, Manifold, Nimbus and Pulse suites' reports

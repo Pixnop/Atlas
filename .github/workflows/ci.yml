@@ -111,7 +111,7 @@ jobs:
       # the engine suite does, because many of its tests call the registry by hand and never
       # end through that signal. Without it the last engine class's scratch directory survives
       # a green run (issue #182). ScratchHygieneTests pins that a scenario project leaves
-      # nothing behind without the variable.
+      # nothing behind with a 400 ms timeout, below what a release takes.
       VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: "30000"
     strategy:
       # One leg failing on a specific game version or shard should not hide the others' results.

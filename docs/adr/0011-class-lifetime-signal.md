@@ -111,7 +111,9 @@ may be wedged, and releasing it at the class end would hold the run for the whol
   exit sweep, which still leaves one directory. Atlas's own CI keeps it for the engine suite, whose
   classes call the registry by hand and so never end through the fixture.
 - `ScratchSweepTests` follows the released host instead of the live one, and `ScratchHygieneTests`
-  runs `dotnet test` without the variable. Before the change `ScratchSweepTests` would have passed
+  runs `dotnet test` without the variable (amended 2026-12-06: with it at 400 ms, below what a
+  release takes, after a sweep leg under the 100 ms default lost the exit delete of the last
+  class's directory to the kill). Before the change `ScratchSweepTests` would have passed
   without testing what it claims: its probes asked the registry for a host after the class ended,
   which boots a new one.
 - Other xUnit v2 runners dispose class fixtures the same way; only vstest and the CLI's in-process
