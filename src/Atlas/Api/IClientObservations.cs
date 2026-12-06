@@ -54,10 +54,10 @@ namespace Atlas.Api;
 /// also cleared by a <c>RollbackWorld</c> restore, which does what <see cref="Clear"/> does (the
 /// world state rewound, stale observations would mislead). What the server sends after the
 /// restore is captured normally. Measured on 1.22.3 that is the restored player's own player
-/// data, no group listing, and a departure for each entity of a reloaded column the player
-/// tracked, an entity the restore kept included; such an entity is sent again only in some
-/// restores (see <see cref="HasReceivedEntity"/>). An absence assertion made right after a
-/// restore therefore says nothing about the restored world. A <c>FreshWorld</c> recycle joins
+/// data, no group listing, and departures for the entities of the reloaded columns the player
+/// tracked, including the ones the restore kept, and only some restores send such an entity
+/// again (see <see cref="EntityArrivals"/>). An absence assertion made right after a restore
+/// therefore says nothing about the restored world. A <c>FreshWorld</c> recycle joins
 /// new players on a new host, so nothing carries over there either. A player that is gone
 /// (kicked or left) keeps what it received, readable and frozen: nothing changes its observations
 /// afterwards, a later restore included. A player the restore itself removes is cleared by it
@@ -271,11 +271,13 @@ public interface IClientObservations
     /// </list>
     /// <para>Do not pair a departure with an arrival. An entity can depart that has no arrival in
     /// <see cref="EntityArrivals"/> because the arrival predates the last <see cref="Clear"/>. After
-    /// a <c>RollbackWorld</c> restore that is the usual case: the restore empties the stores, and the
-    /// server then sends a departure for each entity of a reloaded column the player tracked, those
-    /// the restore removed and those it kept alike, most with reason <c>Death</c> (see
-    /// <see cref="HasReceivedEntity"/>). Ask <see cref="KnowsEntity"/> whether the client holds an
-    /// entity now: right after a restore it can be false for an entity still in the world.</para>
+    /// a <c>RollbackWorld</c> restore that is the usual case: the restore empties the stores, then
+    /// the unload of the columns reaches the player as departures. An entity the restore removed
+    /// is reported like any despawn (first item above). On 1.22.3 an entity it kept got one
+    /// departure in each of 20 restores, with reason <c>Death</c> in 14 of them, and was not sent
+    /// again in those 14 (see <see cref="EntityArrivals"/>). Ask <see cref="KnowsEntity"/> whether
+    /// the client holds an entity now: right after a restore it can be false for an entity still
+    /// in the world.</para>
     /// <para>A departure is not instantaneous: an assertion that one happened waits for it, and an
     /// assertion that none did needs a window and a positive control, like an absence of arrivals.</para>
     /// <para>Packet 36 comes from two engine senders. The despawn queue is flushed by the engine's

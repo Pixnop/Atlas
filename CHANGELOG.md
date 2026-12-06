@@ -33,8 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - The `IClientObservations` docs say what a `RollbackWorld` restore sends for an entity in a
-  reloaded column that the player tracked, measured on 1.22.3 over 20 restores. The player
-  always gets a departure. In 14 restores its reason was `Death`, which is what the engine sends
+  reloaded column that the player tracked, measured on 1.22.3 over 20 restores. The player got
+  a departure every time. In 14 restores its reason was `Death`, which is what the engine sends
   for an unloaded entity; the entity was not sent again, and `KnowsEntity` stayed false although
   the entity was still in the world. In the other 6, a tracking pass sent a departure with reason
   `OutOfRange` and then the entity again as packet 33, once before the restore returned. The
