@@ -18,8 +18,9 @@ on:
       - ".github/actions/setup-vintage-story/**"
 
 # One run per event kind and ref. A manual dispatch must not queue behind the weekly sweep
-# (up to an hour), hence github.event_name in the group. Nothing here is ever cancelled: this
-# workflow has no pull_request trigger, and every run it does have is a result worth keeping.
+# (up to 90 minutes), hence github.event_name in the group. Nothing here is cancelled for
+# concurrency: this workflow has no pull_request trigger, and every run it does have is a
+# result worth keeping.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
@@ -69,12 +70,13 @@ jobs:
     # repository; the job reads the checkout and the cache and uploads artifacts.
     permissions:
       contents: read
-    # A leg runs the whole engine suite unsharded. At the end of September 2026 that was 143
-    # tests and 15 to 24 minutes a leg. By December the suite had 305: the supported legs that
-    # finished took 31 to 32 minutes, most were still running when the old bound of 35 cut them,
-    # and every sweep on main that ran from 2026-10-05 failed on the cut legs. 60 leaves room for
-    # that and for more tests; a hung test is cut sooner by the engine step's
-    # --blame-hang-timeout, with no dump, since a leg uploads only its verdict file.
+    # A leg that builds runs the whole engine suite unsharded: 143 tests and 15 to 24 minutes in
+    # the last September sweep. The suite reached 302 tests in the first week of October (305 by
+    # December). From then on most supported legs were still running when the old bound of 35
+    # cut them (those that finished took 26 to 35 minutes), and no sweep on main passed. 60
+    # leaves room for that and for more tests. A hung engine test is cut sooner by
+    # --blame-hang-timeout. The mini dump type, as in ci.yml, kills the test host's child
+    # processes too, where none kills the test host alone; the sweep does not upload the dump.
     timeout-minutes: 60
     env:
       # Gives the last engine class's server time to be released before dotnet test kills the
@@ -113,7 +115,7 @@ jobs:
             -c Release \
             --filter "Category=E2E" \
             --blame-hang-timeout 10m \
-            --blame-hang-dump-type none \
+            --blame-hang-dump-type mini \
             --logger "trx;LogFileName=e2e-engine-tests.trx" \
             --results-directory TestResults
 
@@ -188,9 +190,10 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    # The stable sweep gets 60 for one build, the engine suite and the samples; this leg adds a
-    # second install, a second build and a priming run. It used 50 of its former 60 minutes on
-    # 2026-12-05, 46 of them in the engine suite.
+    # The stable sweep gets 60 for one build, the engine suite and the samples. This leg adds a
+    # second install, a second build and a priming run (about 4 minutes in all), and its engine
+    # suite alone took 46 minutes on 1.23.0-pre.2 on 2026-12-05, when no stable leg that
+    # finished took more than 35 in all. The job used 50 of its former 60 minutes that day.
     timeout-minutes: 90
     env:
       VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: "30000"
@@ -254,7 +257,7 @@ jobs:
             --no-build \
             --filter "Category=E2E" \
             --blame-hang-timeout 10m \
-            --blame-hang-dump-type none \
+            --blame-hang-dump-type mini \
             --logger "trx;LogFileName=pre-e2e-engine-tests.trx" \
             --results-directory TestResults
 
