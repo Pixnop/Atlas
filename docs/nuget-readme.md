@@ -5,9 +5,9 @@ headless Vintage Story server inside your `dotnet test` process, drives it tick 
 lets you write deterministic scenarios in plain C# with xUnit. No client, no window, no manual
 server setup. What the server sends a test player (block highlights, particles, mod-channel
 packets, chat, entity arrivals, player data, player groups) is captured and decoded as a real
-client would decode it, still with no client process. A scenario can also assert that the boot logged no warnings or errors
-(`World.BootDiagnostics`) and measure what a window of ticks costs the server's game thread
-(`World.MeasureTicks`).
+client would decode it, still with no client process. A scenario can also assert that the
+boot logged no warnings or errors (`World.BootDiagnostics`) and measure what a window of ticks
+costs the server's game thread (`World.MeasureTicks`).
 
 Atlas is generic. Any Vintage Story mod is testable, and the harness depends on no particular
 mod.
@@ -16,8 +16,8 @@ mod.
 
 - .NET 10: the test project targets `net10.0`, even if your mod itself targets an older TFM
   (`net8.0` for Vintage Story 1.21).
-- A Vintage Story install at 1.21.0 or newer (1.20.x works best-effort). 1.23 pre-releases are tracked but not
-  supported until 1.23.0: the supported range is 1.21.0 to 1.22.7.
+- A Vintage Story install at 1.21.0 or newer (1.20.x works best-effort). 1.23 pre-releases
+  are tracked but not supported until 1.23.0: the supported range is 1.21.0 to 1.22.7.
 - `VINTAGE_STORY` pointing at the Vintage Story install directory (the one holding
   `VintagestoryLib.dll` next to `VintagestoryAPI.dll`).
 

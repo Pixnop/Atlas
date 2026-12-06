@@ -440,9 +440,9 @@ scenarios themselves:
   are read as strict JSON on 1.23 and looked up by player UID only. A file that does not parse
   stops the server, so data files seeded through `[AtlasDataFiles]` must be valid JSON.
 - Entries in a mod folder whose name starts with a dot are ignored by the loader.
-- The 1.23 boat seat exits 0.9 blocks forward of the seat and refuses
-  to unmount when it finds no exit position, so `Dismount()` can return false and a player
-  lands farther from the boat than before.
+- The 1.23 boat seat exits 0.9 blocks forward of the seat and refuses to unmount when it finds
+  no exit position, so `Dismount()` can return false and a player lands farther from the boat
+  than before.
 
 ### Multi-install runs: no rebuild needed
 
