@@ -47,6 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000` gives the delete time at no cost when the host exits
   sooner. This qualifies the 0.17.0 line that the variable is no longer needed for a scenario
   project.
+- The rc.2 advice to wait for the test host to exit, or retry the count, before reading a scratch
+  directory left after `dotnet test` as a leak is withdrawn. The one to three directories it
+  rested on belonged to another Atlas suite running on the same machine, and vstest closes the
+  test host before `dotnet test` reports. The README says to count only the directories of your
+  own run, which `atlas-run.json` names.
 
 ## [0.17.0-rc.2] - 2026-12-05
 

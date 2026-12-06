@@ -14,13 +14,11 @@ namespace Atlas.XUnit;
 /// state, has nothing to call, and a scenario class neither constructs it nor takes it as a
 /// constructor parameter. The registry still owns the one live host (ADR 0002); this type only
 /// tells it when a class is over. The scratch directory of a green class is deleted by the next
-/// boot or by the test host as it exits, and <c>dotnet test</c> can return before that process is
-/// gone: a script that counts the directories right after it returns can still see some for a few
-/// seconds, so it should wait for the test host process to exit, or retry the count. A directory
-/// still there once that process is gone stays: by default vstest kills a test host still alive
-/// 100 ms after the session ends, and a host that has not finished its exit delete by then never
-/// does. It is rare; setting <c>VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000</c> for <c>dotnet test</c>
-/// gives the delete time.</remarks>
+/// boot or by the test host as it exits, and vstest closes the test host before <c>dotnet test</c>
+/// reports, so a directory still there when it returns stays: by default vstest kills a test host
+/// still alive 100 ms after the session ends, and a host that has not finished its exit delete by
+/// then never does. It is rare; setting <c>VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000</c> for
+/// <c>dotnet test</c> gives the delete time.</remarks>
 public sealed class AtlasClassLifetime : IAsyncLifetime
 {
     /// <inheritdoc/>

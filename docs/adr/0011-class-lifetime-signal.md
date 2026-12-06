@@ -107,6 +107,10 @@ may be wedged, and releasing it at the class end would hold the run for the whol
   `dotnet test` can return before that process is gone. A script that counts the directories right
   after it returns can still see some for a few seconds (one to three, in one consumer's suite): it
   should wait for the test host process to exit, or retry the count, before reading one as a leak.
+  (Amended 2026-12-06: withdrawn. The consumer later attributed those directories to another
+  Atlas suite running on the same machine, and vstest 18 closes the test host before it reports,
+  so `dotnet test` does not return before that process is gone. A directory still there then
+  stays; see the README.)
 - The variable stays worth documenting for older assemblies and for a process killed before its
   exit sweep, which still leaves one directory. Atlas's own CI keeps it for the engine suite, whose
   classes call the registry by hand and so never end through the fixture.
