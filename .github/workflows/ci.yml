@@ -95,11 +95,13 @@ jobs:
   e2e:
     name: E2E scenarios (VS ${{ matrix.vs-version }}, shard ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    # Was 30 for the whole suite; a shard is a third of it. Measured on run 34046679291, the
-    # first run with the coverage collector on every leg: the worst shard is 7 min 26 s end to
-    # end (1.22.7, shard C) and the best 5 min 19 s. The estimate below, built from an
-    # uninstrumented run, put a 1.22.7 shard at 7.6 to 7.9 min, so the collector costs less
-    # than the spread between runs. That leaves about 7.5 min of headroom under this budget.
+    # Was 30 for the whole suite; a shard is now about a quarter of it, A a little more with
+    # the samples and the staging scenarios. Measured on run 47679196020 (merge of #228 on
+    # main): the worst shard is 11 min 12 s end to end (1.22.7, shard A) and the best
+    # 7 min 43 s (1.21.7, shard B). 1.22.7 A was also the worst in runs 47552894742 and
+    # 47561469607 (11 min 16 s and 11 min 12 s), so this budget leaves about 3.7 min of
+    # headroom, down from 7.5 min when the suite ran in three shards (run 34046679291, the
+    # first with the coverage collector on every leg: 7 min 26 s at worst).
     timeout-minutes: 15
     needs: build-and-pure-tests
     env:
@@ -115,10 +117,11 @@ jobs:
       # One leg failing on a specific game version or shard should not hide the others' results.
       fail-fast: false
       matrix:
-        # 1.21.7 is the supported-floor lane (one per supported line below latest, per the
-        # pre-1.22 compat spec): it both runs the E2E suites through the EngineCompat shim and
-        # enforces the source rule (no 1.22-only symbols outside the shim) by building the whole
-        # graph against the 1.21 dlls on every push. The other lane is the latest stable.
+        # 1.21.7, the latest patch of the supported floor's line, is one lane (one per supported
+        # line below latest, per the pre-1.22 compat spec): it both runs the E2E suites through
+        # the EngineCompat shim and enforces the source rule (no 1.22-only symbols outside the
+        # shim) by building the whole graph against the 1.21 dlls on every push. The other lane
+        # is the latest stable.
         # 1.18.x through 1.22.6 all stay in compat.yml's weekly sweep, which already lists
         # 1.22.0 to 1.22.3 (compat.yml, the default matrix in the "Compute sweep matrix" step),
         # so dropping them here costs a week of latency on a regression specific to those four
@@ -132,14 +135,18 @@ jobs:
         # disables parallelization) because a class owns a live server, and one live host per
         # process is the rule. A shard is a separate job, so that rule still holds inside each.
         #
-        # Composition comes from measured per-class durations, not guesses: the
-        # e2e-tests-trx-1.22.7 artifact of run 34031675456 (merge of #116 on main) times the
-        # suite at 998.8 s over 123 tests in 40 classes, and the whole leg at 19 min 04 s.
-        # Bin-packed longest-first, the three shards come to 327.8 s (A), 334.7 s (B) and
-        # 336.3 s (C). Adding the leg's fixed 2 min of checkout, setup, restore and build, a
-        # shard is about 7.6 to 7.9 min on 1.22.7 and about a fifth less on 1.21.7, so the pull
-        # request verdict lands near 9 min instead of 19, and the lane costs about 45
-        # runner-minutes instead of 111.
+        # Composition comes from measured per-class durations, not guesses. The first split,
+        # into three shards, used the e2e-tests-trx-1.22.7 artifact of run 34031675456 (merge
+        # of #116 on main), which timed the suite at 998.8 s over 123 tests in 40 classes and
+        # the whole leg at 19 min 04 s; bin-packed longest-first, the three shards came to
+        # 327.8 s (A), 334.7 s (B) and 336.3 s (C).
+        #
+        # With four shards, run 47679196020 (merge of #228 on main) times the 1.22.7 engine
+        # tests at 494 s (A), 604 s (B), 591 s (C) and 548 s (D), over 55, 66, 126 and 58
+        # tests, about 37 min in all, with 1.21.7 a tenth to a fifth faster over the last
+        # three runs on main. Checkout, setup, restore and build take about a minute per job,
+        # so the E2E lane ends about 12.6 min into the run and costs about 78 runner-minutes
+        # over eight jobs.
         #
         # A, B and D name their classes; C is the complement, so the four filters partition the
         # suite by construction and a class added later lands in C rather than in no shard at
@@ -205,10 +212,10 @@ jobs:
       # "1 test files matched the specified pattern", killed by the job's 15-minute timeout) names
       # no suspect. --blame-hang-timeout measures inactivity on a single test, and 5 minutes is
       # comfortably above the slowest test measured in a green run (run 35823825084, 1.22.7 shard
-      # A: IsolationObservabilityTests sums to 88.87 s over its own tests, the worst of the three
-      # shards, an upper bound on any one of them), so a real hang still trips this well inside
-      # the job's own 15-minute budget. Mini dump: small enough
-      # to upload alongside the existing failure artifacts without ballooning them.
+      # A: IsolationObservabilityTests sums to 88.87 s over its own tests, the worst of that
+      # run's three shards, an upper bound on any one of them), so a real hang still trips this
+      # well inside the job's own 15-minute budget. Mini dump: small enough to upload alongside
+      # the existing failure artifacts without ballooning them.
       - name: E2E tests - Atlas.Engine.Tests (shard ${{ matrix.shard }})
         env:
           E2E_FILTER: ${{ matrix.filter }}
@@ -222,8 +229,8 @@ jobs:
             --blame-hang-timeout 5m \
             --blame-hang-dump-type mini
 
-      # Ten tests, 1.4 s in the same measured run: a per-version concern, not a per-shard one,
-      # so it rides along with shard A instead of paying its own job or running three times.
+      # Thirteen tests, 36 to 42 s in run 47679196020: a per-version concern, not a per-shard
+      # one, so it rides along with shard A instead of paying its own job or running four times.
       - name: E2E tests - Sample.Scenarios
         if: matrix.shard == 'A'
         run: |

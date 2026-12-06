@@ -30,7 +30,7 @@ jobs:
     name: Compute sweep matrix
     runs-on: ubuntu-24.04
     # Least privilege, declared per job as the scanner asks: nothing here writes to the
-    # repository; the job reads the checkout and the cache and uploads artifacts.
+    # repository; the job only computes the matrices into its outputs.
     permissions:
       contents: read
     outputs:
@@ -140,20 +140,33 @@ jobs:
           ENGINE="${{ steps.e2e-engine.outcome }}"
           SAMPLE="${{ steps.e2e-sample.outcome }}"
 
-          if [ "$BUILD" != "success" ]; then
+          if [ "$BUILD" = "failure" ]; then
             VERDICT="incompatible (API)"
             NOTE="build failed against this version's API"
+          elif [ "$BUILD" != "success" ]; then
+            VERDICT="incompatible (API)"
+            NOTE="build did not run (an earlier step failed or the job was cut)"
           elif [ "$ENGINE" = "success" ] && [ "$SAMPLE" = "success" ]; then
             VERDICT="compatible"
             NOTE="build and E2E suites passed"
           else
             VERDICT="partial"
             FAILED=""
-            if [ "$ENGINE" != "success" ]; then FAILED="Atlas.Engine.Tests"; fi
-            if [ "$SAMPLE" != "success" ]; then
-              if [ -n "$FAILED" ]; then FAILED="$FAILED, Sample.Scenarios"; else FAILED="Sample.Scenarios"; fi
-            fi
-            NOTE="build succeeded, failed: $FAILED"
+            CUT=""
+            NOTRUN=""
+            for PAIR in "Atlas.Engine.Tests:$ENGINE" "Sample.Scenarios:$SAMPLE"; do
+              NAME="${PAIR%%:*}"
+              case "${PAIR##*:}" in
+                success) ;;
+                failure) FAILED="${FAILED:+$FAILED, }$NAME" ;;
+                cancelled) CUT="${CUT:+$CUT, }$NAME" ;;
+                *) NOTRUN="${NOTRUN:+$NOTRUN, }$NAME" ;;
+              esac
+            done
+            NOTE="build succeeded"
+            if [ -n "$FAILED" ]; then NOTE="$NOTE, failed: $FAILED"; fi
+            if [ -n "$CUT" ]; then NOTE="$NOTE, cut (timeout or cancellation): $CUT"; fi
+            if [ -n "$NOTRUN" ]; then NOTE="$NOTE, did not run: $NOTRUN"; fi
           fi
 
           echo "${VERSION}|${VERDICT}|${NOTE}" > "compat-${VERSION}.txt"
@@ -311,7 +324,7 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     # Least privilege, declared per job as the scanner asks: nothing here writes to the
-    # repository; the job reads the checkout and the cache and uploads artifacts.
+    # repository; the job downloads the verdict artifacts and writes the step summary.
     permissions:
       contents: read
     steps:
@@ -326,13 +339,13 @@ jobs:
       # matrix to record that they do NOT work, so a red step there is the expected answer. The
       # supported range is different. Since ci.yml stopped running 1.22.0 to 1.22.3 on every
       # push, this sweep is the only thing left watching them, and a sweep that can only ever
-      # be green is not watching anything. So: anything at or above the floor (1.21.7) that
-      # comes back other than "compatible" fails this job. Pre-release legs (status "pre-release") are
-      # advisory and left out of that check. Widen the floor when the README's
-      # supported range moves.
+      # be green is not watching anything. So: anything at or above the floor (1.21.0, the
+      # README's supported floor) that comes back other than "compatible" fails this job.
+      # Pre-release legs (status "pre-release") are advisory and left out of that check. Widen
+      # the floor when the README's supported range moves.
       - name: Render consolidated summary
         env:
-          SUPPORTED_FLOOR: "1.21.7"
+          SUPPORTED_FLOOR: "1.21.0"
           SWEPT_VERSIONS: ${{ needs.prepare.outputs.matrix }}
           PRE_SWEPT_VERSIONS: ${{ needs.prepare.outputs.pre-matrix }}
         run: |

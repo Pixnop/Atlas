@@ -406,8 +406,9 @@ Each row is the latest patch of its minor available on the stable CDN; 1.18.0 th
 1.18.7 predate the game's .NET migration and ship under a different server archive
 entirely. The supported floor is Vintage Story 1.21.0, with 1.20.x compatible best-effort
 (same measured surface, one weekly sweep lane instead of a per-push one). Two versions run
-on every push, the floor 1.21.7 and the latest stable 1.22.7, each splitting the engine E2E
-suite into four whole-class shards in [ci.yml](.github/workflows/ci.yml); every other row,
+on every push, 1.21.7 (the floor's line at its latest patch) and the latest stable 1.22.7,
+each splitting the engine E2E suite into four whole-class shards in
+[ci.yml](.github/workflows/ci.yml); every other row,
 1.22.0 through 1.22.6 included, is covered by the weekly sweep, which fails its run when a
 version at or above the floor comes back as anything other than compatible. The pre-1.22
 rows reflect the live verification of 2026-07-13 (full engine E2E suite plus samples on
@@ -440,9 +441,9 @@ scenarios themselves:
   are read as strict JSON on 1.23 and looked up by player UID only. A file that does not parse
   stops the server, so data files seeded through `[AtlasDataFiles]` must be valid JSON.
 - Entries in a mod folder whose name starts with a dot are ignored by the loader.
-- The 1.23 boat seat exits 0.9 blocks forward of the seat and refuses
-  to unmount when it finds no exit position, so `Dismount()` can return false and a player
-  lands farther from the boat than before.
+- The 1.23 boat seat exits 0.9 blocks forward of the seat and refuses to unmount when it finds
+  no exit position, so `Dismount()` can return false and a player lands farther from the boat
+  than before.
 
 ### Multi-install runs: no rebuild needed
 
