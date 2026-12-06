@@ -207,17 +207,18 @@ public class ClientEntityObservationTests
             // Everything read before the restore is gone, including an entity the server did send
             // this player earlier and that is still in the world. The restore usually does not
             // send it again, so "never received" holds afterwards for the wrong reason, which is
-            // what the docs warn about. But the restore unloads and reloads every column, and a
-            // tracking pass that runs while the chicken's column reloads can send it again (seen
-            // twice in about 170 CI runs, as packet 33 around pass 30), so the arrivals are checked
-            // for coming after the restore, not for being absent.
+            // what the docs warn about. But a tracking pass that runs while the chicken's column
+            // is unloaded drops it, and the next pass after the reload sends it again: in 6 of 20
+            // restores on 1.22.3, once before the restore returned (as in two CI failures, packet
+            // 33 around pass 30). So the arrivals are checked for coming after the restore.
             Assert.NotNull(world.Api.World.GetEntityById(before.EntityId));
             Assert.All(player.Client.EntityArrivals(), a => Assert.True(a.Sequence > lastSequenceBefore, $"{a} predates the restore"));
             Assert.Empty(player.Client.GroupListings());
             Assert.Empty(player.Client.GroupUpdates());
 
             // What the restore itself sends is captured normally: it re-syncs the restored player
-            // with its own player data, and nothing else. Sequences kept counting across the clear.
+            // with its own player data and no other player's. Sequences kept counting across the
+            // clear.
             Assert.All(player.Client.PlayerData(), d => Assert.True(d.IsSelf, $"{d.PlayerUid} was cleared by the restore"));
             Assert.All(player.Client.PlayerData(), d => Assert.True(d.Sequence > lastSequenceBefore));
             return Task.CompletedTask;

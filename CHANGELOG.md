@@ -32,11 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-- The `IClientObservations` docs no longer say that a `RollbackWorld` restore never sends the
-  entities again. It usually does not, but an entity of a column the restore reloads can be
-  sent again during the reload: an engine test caught it in two CI runs out of about 170. The
-  advice stands: a "never received" assertion right after a restore proves nothing, whether it
-  passes or, now and then, fails.
+- The `IClientObservations` docs say what a `RollbackWorld` restore sends for an entity in a
+  reloaded column that the player tracked, measured on 1.22.3 over 20 restores. The player
+  always gets a departure. In 14 restores its reason was `Death`, which is what the engine sends
+  for an unloaded entity; the entity was not sent again, and `KnowsEntity` stayed false although
+  the entity was still in the world. In the other 6, a tracking pass sent a departure with reason
+  `OutOfRange` and then the entity again as packet 33, once before the restore returned. The
+  docs used to say the restore does not send the entities again. The advice stands: an absence
+  assertion right after a restore says nothing about the restored world.
 
 ## [0.17.0-rc.2] - 2026-12-05
 

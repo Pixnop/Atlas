@@ -53,13 +53,13 @@ namespace Atlas.Api;
 /// state the same way. A scenario that wants a window calls <see cref="Clear"/> first. They are
 /// also cleared by a <c>RollbackWorld</c> restore, which does what <see cref="Clear"/> does (the
 /// world state rewound, stale observations would mislead). What the server sends after the
-/// restore is captured normally, and measured on 1.22.3 that is usually little: the restored
-/// player's own player data, and not the entities or the group listings, so a "never received"
-/// assertion made right after a restore passes for the wrong reason. An entity of a column the
-/// restore reloads can still be sent again during the reload (seen in CI), so such an assertion
-/// also fails now and then. A <c>FreshWorld</c> recycle joins new
-/// players on a new host, so nothing carries over there either. A player that is gone (kicked or
-/// left) keeps what it received, readable and frozen: nothing changes its observations
+/// restore is captured normally. Measured on 1.22.3 that is the restored player's own player
+/// data, no group listing, and a departure for each entity of a reloaded column the player
+/// tracked, an entity the restore kept included; such an entity is sent again only in some
+/// restores (see <see cref="HasReceivedEntity"/>). An absence assertion made right after a
+/// restore therefore says nothing about the restored world. A <c>FreshWorld</c> recycle joins
+/// new players on a new host, so nothing carries over there either. A player that is gone
+/// (kicked or left) keeps what it received, readable and frozen: nothing changes its observations
 /// afterwards, a later restore included. A player the restore itself removes is cleared by it
 /// like the others, and frozen after. Only the TCP stream is captured: packets sent over a UDP
 /// mod channel (<c>RegisterUdpChannel</c>) are not observed.</para>
@@ -197,10 +197,14 @@ public interface IClientObservations
     /// <item><description><c>JoinPlayer</c> returns a few passes after the joiner's entity reached
     /// the other clients (5 to 6 measured), so a wait counted from the return of
     /// <c>JoinPlayer</c> overcounts the passes since the arrival by that much.</description></item>
-    /// <item><description>After a <c>RollbackWorld</c> restore the stores are empty and the
-    /// server usually does not send the entities again, so "never received" checked right after a
-    /// restore holds for the wrong reason. An entity of a column the restore reloads can still be
-    /// sent again during the reload, so the check also fails now and then.</description></item>
+    /// <item><description>After a <c>RollbackWorld</c> restore the stores are empty, and an entity
+    /// of a reloaded column the player tracked is usually not sent again, so "never received"
+    /// checked right after a restore holds for the wrong reason. Measured on 1.22.3 over 20
+    /// restores of a world with one such entity: 14 times the player got a departure with reason
+    /// <c>Death</c> (what the engine sends for an unloaded entity) and nothing more; 6 times a
+    /// tracking pass sent a departure with reason <c>OutOfRange</c> and then the entity again as
+    /// packet 33, 5 times within 15 passes after the restore returned and once before it
+    /// returned.</description></item>
     /// <item><description>A fork can send other paths than the vanilla ones above. One that batches
     /// the entities entering a client's range (Stratum's) sends them through packet 40, never
     /// through 33. What such a fork shows, measured on 1.22.7 with three players: packet 33 never
@@ -268,8 +272,10 @@ public interface IClientObservations
     /// <para>Do not pair a departure with an arrival. An entity can depart that has no arrival in
     /// <see cref="EntityArrivals"/> because the arrival predates the last <see cref="Clear"/>. After
     /// a <c>RollbackWorld</c> restore that is the usual case: the restore empties the stores, and the
-    /// server then despawns the entities the restore removed, a few passes later. Ask
-    /// <see cref="KnowsEntity"/> whether the client holds an entity now.</para>
+    /// server then sends a departure for each entity of a reloaded column the player tracked, those
+    /// the restore removed and those it kept alike, most with reason <c>Death</c> (see
+    /// <see cref="HasReceivedEntity"/>). Ask <see cref="KnowsEntity"/> whether the client holds an
+    /// entity now: right after a restore it can be false for an entity still in the world.</para>
     /// <para>A departure is not instantaneous: an assertion that one happened waits for it, and an
     /// assertion that none did needs a window and a positive control, like an absence of arrivals.</para>
     /// <para>Packet 36 comes from two engine senders. The despawn queue is flushed by the engine's
