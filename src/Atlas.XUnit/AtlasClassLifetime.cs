@@ -16,10 +16,11 @@ namespace Atlas.XUnit;
 /// tells it when a class is over. The scratch directory of a green class is deleted by the next
 /// boot or by the test host as it exits, and <c>dotnet test</c> can return before that process is
 /// gone: a script that counts the directories right after it returns can still see some for a few
-/// seconds, so it should wait for the test host process to exit, or retry the count. vstest kills
-/// a test host still alive 100 ms after the session ends, so an exit delete that takes longer
-/// (a retry, for example) is lost and keeps that directory; setting
-/// <c>VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000</c> for <c>dotnet test</c> avoids it.</remarks>
+/// seconds, so it should wait for the test host process to exit, or retry the count. A directory
+/// still there once that process is gone stays: by default vstest kills a test host still alive
+/// 100 ms after the session ends, and a host that has not finished its exit delete by then never
+/// does. It is rare; setting <c>VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000</c> for <c>dotnet test</c>
+/// gives the delete time.</remarks>
 public sealed class AtlasClassLifetime : IAsyncLifetime
 {
     /// <inheritdoc/>

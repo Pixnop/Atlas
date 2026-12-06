@@ -274,16 +274,15 @@ that file and lists the Error and Fatal entries the engine logged since the boot
 caused by something a mod logged at boot says so. Set `ATLAS_KEEP_SCRATCH=1` to keep every
 scratch directory, green ones included, when debugging.
 
-From 0.17.0 a green `dotnet test` run normally leaves no scratch directory behind, with nothing
-to set.
-The test host deletes the last class's directory as it exits, though, and `dotnet test` can return
-before that process is gone: a script that counts the directories right after it returns can still
-see some for a few seconds (one to three, in one consumer's suite), so it should wait for the test
-host process to exit, or retry the count, before it takes one for a leak. Rarely, the delete
-itself is lost: vstest kills a test host still alive 100 ms after the session ends, and a host
-whose exit delete takes longer (when it has to retry, for example) keeps that directory for
-good. Atlas's own CI saw it once. `VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000` gives the delete time
-and costs nothing when the host exits sooner.
+From 0.17.0 a green `dotnet test` run normally leaves no scratch directory behind, without any
+setting. The test host deletes the last class's directory as it exits, though, and `dotnet test`
+can return before that process is gone: a script that counts the directories right after it returns
+can still see some for a few seconds (one to three, in one consumer's suite), so it should wait for
+the test host process to exit, or retry the count, before it takes one for a leak. A directory
+still there once the test host process is gone stays: by default vstest kills a test host still
+alive 100 ms after the session ends, and a host that has not finished its exit delete by then never
+does. It is rare (Atlas's own CI saw it once); `VSTEST_TESTHOST_SHUTDOWN_TIMEOUT=1000` gives the
+delete time and costs nothing when the host exits sooner.
 Up to 0.16.x the server of the last class was only released when the test process exited, and
 vstest kills the test host 100 ms after the last test while that release takes about a second,
 so a megabyte or more stayed in the temp folder after every run. If you are on one of those

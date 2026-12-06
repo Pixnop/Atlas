@@ -12,11 +12,13 @@ namespace Atlas.Engine.Tests;
 /// server-main.log included, and nothing else.</summary>
 /// <remarks><para>The <c>dotnet test</c> runs get a vstest shutdown timeout of 400 ms. vstest
 /// kills a test host still alive that long after the session ends, and a killed host never
-/// deletes the last class's directory. The default of 100 ms does not cover the exit delete
-/// plus one retry after a lost handle race (<c>ScratchCleanup.RetryDelay</c>, 200 ms), and a
-/// sweep leg once left a directory, most likely that way. 400 ms covers one retry and stays
-/// below what a release takes (about 0.5 to 0.9 s; the engine's stop alone sleeps 500 ms), so
-/// a release left to the process exit still fails these runs (ADR 0011).</para>
+/// deletes the last class's directory. Under the default of 100 ms a sweep leg once lost that
+/// directory to the kill; what made that host overrun is not known (one retry of the delete,
+/// <c>ScratchCleanup.RetryDelay</c>, 200 ms, alone would). 400 ms covers one retry and stays
+/// below what a release takes (about 0.5 to 0.9 s; the engine's stop alone sleeps 500 ms), so a
+/// release left to the process exit still fails these runs (ADR 0011). An exit that slows to
+/// between 100 and 400 ms is no longer caught here, though it would leak under the
+/// default.</para>
 /// <para>The TMPDIR is a normalized absolute path: a ".." segment in it breaks
 /// <c>Directory.CreateTempSubdirectory</c> in the subprocess. Nothing here lists the shared temp
 /// root, so other Atlas processes on the machine cannot disturb a count. The subprocess never
@@ -55,8 +57,8 @@ public class ScratchHygieneTests : IDisposable
     [Fact]
     public async Task DotnetTest_Should_LeaveNoScratch_When_EveryClassPasses()
     {
-        // The last class has to be released by its own end (ADR 0011): within the 400 ms shutdown
-        // timeout RunAsync sets, only its directory's delete is left for the process exit.
+        // The last class has to be released at its own end (ADR 0011): a release left to the
+        // process exit outlasts the 400 ms timeout RunAsync sets, and vstest kills the host first.
         ProbeRun run = await RunAsync(["test", ProbeDll]);
 
         Assert.True(run.ExitCode == 0, run.Describe("dotnet test"));
@@ -115,7 +117,8 @@ public class ScratchHygieneTests : IDisposable
 
     /// <summary>Runs <c>dotnet</c> with <paramref name="arguments"/> and a TMPDIR of its own,
     /// without the debugging opt-out that would keep every directory, and with a vstest shutdown
-    /// timeout of 400 ms instead of the inherited one (see the class remarks).</summary>
+    /// timeout of 400 ms instead of the inherited one (see the class remarks; only
+    /// <c>dotnet test</c> reads it).</summary>
     /// <param name="arguments">The dotnet arguments: <c>test</c> or the CLI dll and its command.</param>
     /// <param name="environment">Extra environment variables for the subprocess.</param>
     /// <returns>The run's exit code, output, and the scratch directories it left.</returns>
