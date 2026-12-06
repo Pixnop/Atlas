@@ -69,11 +69,12 @@ jobs:
     # repository; the job reads the checkout and the cache and uploads artifacts.
     permissions:
       contents: read
-    # A leg runs the whole engine suite unsharded: 18 to 20 minutes on a free runner, and the
-    # twelve legs share the runner pool, so the old 20-minute bound cancelled one to two legs
-    # per sweep (the aggregate then failed on the missing verdicts). 35 leaves room for a busy
-    # pool without hiding a real hang for long.
-    timeout-minutes: 35
+    # A leg runs the whole engine suite unsharded. It took 18 to 20 minutes in September 2026
+    # and 31 to 35 by December, after the suite grew from 132 to 216 tests, so the old bound of
+    # 35 cancelled most supported legs from October on and every sweep failed on them. 60
+    # leaves room for more tests and a busy pool; a hung test is cut sooner by the engine
+    # step's --blame-hang-timeout.
+    timeout-minutes: 60
     env:
       # Gives the last engine class's server time to be released before dotnet test kills the
       # test host (100 ms by default), as in ci.yml: many of the engine suite's tests call the
@@ -110,6 +111,7 @@ jobs:
           dotnet test tests/Atlas.Engine.Tests \
             -c Release \
             --filter "Category=E2E" \
+            --blame-hang-timeout 10m \
             --logger "trx;LogFileName=e2e-engine-tests.trx" \
             --results-directory TestResults
 
@@ -184,10 +186,10 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    # The stable sweep gets 35 for one build, the engine suite and the samples; this leg adds a
-    # second install, a second build and a priming run, and the engine suite runs about 13 to 15%
-    # slower on 1.23.
-    timeout-minutes: 60
+    # The stable sweep gets 60 for one build, the engine suite and the samples; this leg adds a
+    # second install, a second build and a priming run, and the engine suite is slower on 1.23
+    # (46 minutes on 2026-12-05, against 31 for the same suite on 1.22.4 in that sweep).
+    timeout-minutes: 90
     env:
       VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: "30000"
       VS_API_VERSION: "1.22.2"
