@@ -229,7 +229,7 @@ jobs:
             --blame-hang-timeout 5m \
             --blame-hang-dump-type mini
 
-      # Thirteen tests, 33 to 42 s in run 47679196020: a per-version concern, not a per-shard
+      # Thirteen tests, 36 to 42 s in run 47679196020: a per-version concern, not a per-shard
       # one, so it rides along with shard A instead of paying its own job or running four times.
       - name: E2E tests - Sample.Scenarios
         if: matrix.shard == 'A'

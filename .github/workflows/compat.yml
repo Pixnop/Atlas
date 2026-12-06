@@ -149,18 +149,21 @@ jobs:
           else
             VERDICT="partial"
             FAILED=""
+            CUT=""
             NOTRUN=""
             for PAIR in "Atlas.Engine.Tests:$ENGINE" "Sample.Scenarios:$SAMPLE"; do
               NAME="${PAIR%%:*}"
               case "${PAIR##*:}" in
                 success) ;;
                 failure) FAILED="${FAILED:+$FAILED, }$NAME" ;;
+                cancelled) CUT="${CUT:+$CUT, }$NAME" ;;
                 *) NOTRUN="${NOTRUN:+$NOTRUN, }$NAME" ;;
               esac
             done
             NOTE="build succeeded"
             if [ -n "$FAILED" ]; then NOTE="$NOTE, failed: $FAILED"; fi
-            if [ -n "$NOTRUN" ]; then NOTE="$NOTE, did not run (skipped or cancelled): $NOTRUN"; fi
+            if [ -n "$CUT" ]; then NOTE="$NOTE, cut while running (job timeout or cancel): $CUT"; fi
+            if [ -n "$NOTRUN" ]; then NOTE="$NOTE, did not run: $NOTRUN"; fi
           fi
 
           echo "${VERSION}|${VERDICT}|${NOTE}" > "compat-${VERSION}.txt"
