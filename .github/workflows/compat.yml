@@ -30,7 +30,7 @@ jobs:
     name: Compute sweep matrix
     runs-on: ubuntu-24.04
     # Least privilege, declared per job as the scanner asks: nothing here writes to the
-    # repository; the job reads the checkout and the cache and uploads artifacts.
+    # repository; the job only computes the matrices into its outputs.
     permissions:
       contents: read
     outputs:
@@ -140,9 +140,12 @@ jobs:
           ENGINE="${{ steps.e2e-engine.outcome }}"
           SAMPLE="${{ steps.e2e-sample.outcome }}"
 
-          if [ "$BUILD" != "success" ]; then
+          if [ "$BUILD" = "failure" ]; then
             VERDICT="incompatible (API)"
             NOTE="build failed against this version's API"
+          elif [ "$BUILD" != "success" ]; then
+            VERDICT="incompatible (API)"
+            NOTE="build did not run (an earlier step failed or the job was cut)"
           elif [ "$ENGINE" = "success" ] && [ "$SAMPLE" = "success" ]; then
             VERDICT="compatible"
             NOTE="build and E2E suites passed"
@@ -162,7 +165,7 @@ jobs:
             done
             NOTE="build succeeded"
             if [ -n "$FAILED" ]; then NOTE="$NOTE, failed: $FAILED"; fi
-            if [ -n "$CUT" ]; then NOTE="$NOTE, cut while running (job timeout or cancel): $CUT"; fi
+            if [ -n "$CUT" ]; then NOTE="$NOTE, cut (timeout or cancellation): $CUT"; fi
             if [ -n "$NOTRUN" ]; then NOTE="$NOTE, did not run: $NOTRUN"; fi
           fi
 

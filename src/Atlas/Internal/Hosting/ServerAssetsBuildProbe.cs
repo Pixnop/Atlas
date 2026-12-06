@@ -11,15 +11,15 @@ namespace Atlas.Internal.Hosting;
 /// post-join guard (<c>WorldSession.JoinPlayer</c>, issue #84).</summary>
 /// <remarks><para>The engine flow being probed (verified by decompile, identical on 1.20.12,
 /// 1.21.7 and 1.22.3): <c>ServerMain.Launch()</c> queues <c>BuildServerAssetsPacket</c> on a
-/// TyronThreadPool thread at boot (WorldReady phase, unconditionally - join or no join), and
+/// TyronThreadPool thread at boot (WorldReady phase, unconditionally, join or no join), and
 /// the private <c>ServerMain.serverAssetsPacket</c> publishes its completion. On 1.23 it is a
-/// <c>byte[]</c>, null until the build assigns the compressed packet, which it does under its lock
-/// just before one last log call (hence the trailing grace in <c>ServerHost</c>). Before that
-/// it is a box: non-dedicated
-/// builds (the Atlas case) assign the box's <c>packet</c> field, dedicated ones serialize into
-/// the box and bump its <c>Length</c>. That is the exact state the engine's own
-/// <c>WaitOnBuildServerAssetsPacket</c> polls while a joining player's <c>HandleRequestJoin</c>
-/// (packet 11) waits on the build inside <c>SendServerAssets</c>.</para>
+/// <c>byte[]</c>, null until the build assigns the compressed packet, which it does under its
+/// lock just before one last log call (hence the trailing grace in <c>ServerHost</c>). Before
+/// 1.23 it is a box: non-dedicated builds (the Atlas case) assign the box's <c>packet</c> field,
+/// dedicated ones serialize into the box and bump its <c>Length</c>. That is the exact state
+/// the engine's own <c>WaitOnBuildServerAssetsPacket</c> polls while a joining player's
+/// <c>HandleRequestJoin</c> (packet 11) waits on the build inside
+/// <c>SendServerAssets</c>.</para>
 /// <para>The box is initialized inline at construction, so probing is safe on any server
 /// object, even one whose boot crashed before <c>Launch()</c> queued the build (in that rare
 /// case the signal never fires and the caller's bounded wait is the way out). The

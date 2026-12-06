@@ -97,12 +97,11 @@ jobs:
     runs-on: ubuntu-24.04
     # Was 30 for the whole suite; a shard is now about a quarter of it, A a little more with
     # the samples and the staging scenarios. Measured on run 47679196020 (merge of #228 on
-    # main): the worst shard is 11 min 12 s end to end (1.22.7, shard A) and the best 7 min
-    # 43 s (1.21.7, shard B). 1.22.7 A was also the worst in runs 47552894742 and 47561469607
-    # (11 min 16 s and 11 min 12 s), so this budget leaves about 3.7 min of headroom, down
-    # from 7.5 min when the suite ran in three shards (run 34046679291, the first with the
-    # coverage collector on every leg: 7 min 26 s at worst, which also showed the collector
-    # costs less than the spread between runs).
+    # main): the worst shard is 11 min 12 s end to end (1.22.7, shard A) and the best
+    # 7 min 43 s (1.21.7, shard B). 1.22.7 A was also the worst in runs 47552894742 and
+    # 47561469607 (11 min 16 s and 11 min 12 s), so this budget leaves about 3.7 min of
+    # headroom, down from 7.5 min when the suite ran in three shards (run 34046679291, the
+    # first with the coverage collector on every leg: 7 min 26 s at worst).
     timeout-minutes: 15
     needs: build-and-pure-tests
     env:
@@ -118,10 +117,11 @@ jobs:
       # One leg failing on a specific game version or shard should not hide the others' results.
       fail-fast: false
       matrix:
-        # 1.21.7 is the supported-floor lane (one per supported line below latest, per the
-        # pre-1.22 compat spec): it both runs the E2E suites through the EngineCompat shim and
-        # enforces the source rule (no 1.22-only symbols outside the shim) by building the whole
-        # graph against the 1.21 dlls on every push. The other lane is the latest stable.
+        # 1.21.7, the latest patch of the supported floor's line, is one lane (one per supported
+        # line below latest, per the pre-1.22 compat spec): it both runs the E2E suites through
+        # the EngineCompat shim and enforces the source rule (no 1.22-only symbols outside the
+        # shim) by building the whole graph against the 1.21 dlls on every push. The other lane
+        # is the latest stable.
         # 1.18.x through 1.22.6 all stay in compat.yml's weekly sweep, which already lists
         # 1.22.0 to 1.22.3 (compat.yml, the default matrix in the "Compute sweep matrix" step),
         # so dropping them here costs a week of latency on a regression specific to those four
@@ -214,8 +214,8 @@ jobs:
       # comfortably above the slowest test measured in a green run (run 35823825084, 1.22.7 shard
       # A: IsolationObservabilityTests sums to 88.87 s over its own tests, the worst of that
       # run's three shards, an upper bound on any one of them), so a real hang still trips this
-      # well inside the job's own 15-minute budget. Mini dump: small enough
-      # to upload alongside the existing failure artifacts without ballooning them.
+      # well inside the job's own 15-minute budget. Mini dump: small enough to upload alongside
+      # the existing failure artifacts without ballooning them.
       - name: E2E tests - Atlas.Engine.Tests (shard ${{ matrix.shard }})
         env:
           E2E_FILTER: ${{ matrix.filter }}
