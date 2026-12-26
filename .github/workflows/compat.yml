@@ -144,7 +144,7 @@ jobs:
             VERDICT="incompatible (API)"
             NOTE="build failed against this version's API"
           elif [ "$BUILD" != "success" ]; then
-            VERDICT="incompatible (API)"
+            VERDICT="untested"
             NOTE="build did not run (an earlier step failed or the job was cut)"
           elif [ "$ENGINE" = "success" ] && [ "$SAMPLE" = "success" ]; then
             VERDICT="compatible"
