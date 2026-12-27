@@ -30,11 +30,10 @@ internal sealed class TestPlayer : ITestPlayer
     /// <param name="server">The live server, for the <see cref="IsConnected"/> registry check.</param>
     /// <param name="client">The connected client backing this player.</param>
     /// <param name="ticks">The tick source used to bound the wait for a teleport's deferred
-    /// chunk-load-dependent application, and to give <see cref="Say"/>'s packet time to reach
-    /// the server.</param>
+    /// chunk-load-dependent application and for client packets to reach the server.</param>
     /// <param name="connection">The player's dummy connection, whose client side receives
     /// everything the server sends this player (see <see cref="ClientObservations"/>) and whose
-    /// server side <see cref="Say"/> sends chat packets over.</param>
+    /// server side receives the player's chat and slot selection packets.</param>
     public TestPlayer(ICoreServerAPI api, ServerMain server, ConnectedClient client, TickSource ticks, DummyPlayerConnection connection)
     {
         _api = api;
@@ -96,6 +95,23 @@ internal sealed class TestPlayer : ITestPlayer
     }
 
     /// <inheritdoc/>
+    public async Task<bool> SelectHotbarSlot(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, 9);
+
+        IPlayerInventoryManager inventory = Player.InventoryManager;
+        if (inventory.ActiveHotbarSlotNumber == slot)
+        {
+            return true;
+        }
+
+        DummyClientConnector.SelectHotbarSlot(_connection, slot);
+        await WaitForDispatch($"SelectHotbarSlot({slot})").ConfigureAwait(true);
+        return inventory.ActiveHotbarSlotNumber == slot;
+    }
+
+    /// <inheritdoc/>
     /// <remarks>Sends packet 4 over the player's own dummy connection
     /// (<see cref="DummyClientConnector.Say"/>), then waits for two hops the send itself does
     /// not cover before returning. Hop 1: the engine's <c>clientPacketsParser</c> background
@@ -120,23 +136,7 @@ internal sealed class TestPlayer : ITestPlayer
         ArgumentNullException.ThrowIfNull(message);
 
         DummyClientConnector.Say(_connection, message);
-
-        try
-        {
-            await _ticks.WaitUntilAsync(
-                () => EngineCompat.PendingInboundCount(_connection.TcpServer) == 0,
-                timeoutTicks: TickBounds.EngineHandshake).ConfigureAwait(true);
-        }
-        catch (ScenarioTimeoutException ex)
-        {
-            throw new ScenarioTimeoutException(
-                $"Say({Plural.Of(message.Length, "char")}) was not parsed off the connection within {ex.TicksWaited} " +
-                "ticks: the engine's own background packet-parsing thread never caught up, which points " +
-                "at the embedded server itself being stuck rather than this wait being too short.",
-                ex.TicksWaited);
-        }
-
-        await _ticks.WaitTicksAsync(2).ConfigureAwait(true);
+        await WaitForDispatch($"Say({Plural.Of(message.Length, "char")})").ConfigureAwait(true);
     }
 
     /// <inheritdoc/>
@@ -334,6 +334,30 @@ internal sealed class TestPlayer : ITestPlayer
         }
 
         return stack;
+    }
+
+    /// <summary>Waits for the background parser and then game-thread dispatch. See
+    /// <see cref="Say"/> for the timing of the two hops.</summary>
+    /// <param name="operation">The action to name in a timeout.</param>
+    /// <returns>A task that completes after the dispatch wait.</returns>
+    private async Task WaitForDispatch(string operation)
+    {
+        try
+        {
+            await _ticks.WaitUntilAsync(
+                () => EngineCompat.PendingInboundCount(_connection.TcpServer) == 0,
+                timeoutTicks: TickBounds.EngineHandshake).ConfigureAwait(true);
+        }
+        catch (ScenarioTimeoutException ex)
+        {
+            throw new ScenarioTimeoutException(
+                $"{operation} was not parsed off the connection within {ex.TicksWaited} " +
+                "ticks: the engine's own background packet-parsing thread never caught up, which points " +
+                "at the embedded server itself being stuck rather than this wait being too short.",
+                ex.TicksWaited);
+        }
+
+        await _ticks.WaitTicksAsync(2).ConfigureAwait(true);
     }
 
     /// <summary>Walks to <paramref name="target"/>, one step per tick, handing each step to the
