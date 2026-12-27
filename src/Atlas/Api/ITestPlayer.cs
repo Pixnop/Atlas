@@ -74,6 +74,19 @@ public interface ITestPlayer
     /// <remarks>Runs on the game thread.</remarks>
     Task GiveItem(string itemOrBlockCode, int quantity = 1);
 
+    /// <summary>Asks the server to select a main-hand hotbar slot through the player's
+    /// connection. The stacks stay in their slots and the server runs its normal active-slot
+    /// change handlers.</summary>
+    /// <param name="slot">The zero-based hotbar index, 0 to 9.</param>
+    /// <returns>Whether the requested slot is active after dispatch. A mod can veto the change.
+    /// Selecting the current slot returns <see langword="true"/> without sending a packet.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="slot"/> is
+    /// outside the ten numbered slots.</exception>
+    /// <exception cref="ScenarioTimeoutException">Thrown when the server does not parse the
+    /// packet within 100 ticks.</exception>
+    /// <remarks>Runs on the game thread and waits for dispatch as <see cref="Say"/> does.</remarks>
+    Task<bool> SelectHotbarSlot(int slot);
+
     /// <summary>Teleports the player to the given position, in that position's dimension.</summary>
     /// <param name="pos">The destination, including dimension.</param>
     /// <returns>A task that completes once the teleport has actually been applied: both the

@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ITestPlayer.SelectHotbarSlot(slot)` sends a numbered hotbar selection through the
+  player's connection and returns whether that slot is active after dispatch. Scenarios
+  can exercise the server's active-slot events and a mod's veto while stacks stay put.
+
 ### Documentation
 
 - The `IClientObservations` docs say what a `RollbackWorld` restore sends for an entity in a

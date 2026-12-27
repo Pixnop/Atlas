@@ -207,6 +207,21 @@ internal static class DummyClientConnector
         EngineCompat.SendToServer(connection.TcpNetwork, Serialize(chat));
     }
 
+    /// <summary>Sends the client's slot selection. The server looks up both stacks from
+    /// the player's inventory and runs the active-slot change handlers.</summary>
+    /// <param name="connection">The joined player's connection.</param>
+    /// <param name="slot">The zero-based index of the requested hotbar slot.</param>
+    public static void SelectHotbarSlot(DummyPlayerConnection connection, int slot)
+    {
+        var selection = new Packet_Client
+        {
+            Id = Packet_ClientIdEnum.SelectedHotbarSlot,
+            SelectedHotbarSlot = new Packet_SelectedHotbarSlot { SlotNumber = slot },
+        };
+
+        EngineCompat.SendToServer(connection.TcpNetwork, Serialize(selection));
+    }
+
     /// <summary>Registers the joined client's UDP endpoint, so a later disconnect (e.g. embedded
     /// server shutdown) can clean it up without throwing.</summary>
     /// <param name="connection">The dummy connection returned by <see cref="Connect"/>.</param>
